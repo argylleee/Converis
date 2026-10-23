@@ -1,0 +1,198 @@
+{
+  "type": "object",
+  "required": [
+    "paper_id",
+    "title",
+    "source_url",
+    "study_design",
+    "evidence_records",
+    "access_level"
+  ],
+  "properties": {
+    "paper_id": {
+      "type": "string",
+      "description": "Stable identifier such as PMID, PMCID, or DOI; use explicit provider ID if none exists."
+    },
+    "title": {
+      "type": "string"
+    },
+    "authors": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    },
+    "year": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "doi": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "pmid": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "pmcid": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source_url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "study_design": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "population": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "intervention": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "comparator": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "outcomes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "results_summary": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "effect_estimate": {
+      "type": [
+        "number",
+        "string",
+        "null"
+      ]
+    },
+    "effect_estimate_text": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "confidence_interval": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "p_value": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "access_level": {
+      "enum": [
+        "full_text",
+        "abstract_only",
+        "metadata_only",
+        "unknown"
+      ]
+    },
+    "evidence_records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "claim",
+          "claim_type",
+          "mechanism_status",
+          "source_support_status"
+        ],
+        "properties": {
+          "claim": {
+            "type": "string"
+          },
+          "claim_type": {
+            "enum": [
+              "measured_finding",
+              "author_interpretation",
+              "indirect_inference",
+              "hypothesis",
+              "unknown"
+            ]
+          },
+          "mechanism_status": {
+            "enum": [
+              "directly_tested",
+              "indirectly_supported",
+              "hypothesized",
+              "unresolved",
+              "contradicted",
+              "not_assessed",
+              "not_applicable"
+            ]
+          },
+          "source_support_status": {
+            "enum": [
+              "full_text_supported",
+              "abstract_supported",
+              "metadata_only",
+              "unverified"
+            ]
+          },
+          "supporting_passage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "passage_location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reasoning": {
+            "type": "string"
+          },
+          "caveat": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

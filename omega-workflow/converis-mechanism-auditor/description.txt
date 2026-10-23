@@ -1,0 +1,1 @@
+When user asks to audit a biomedical intervention, pathway, or mechanism gap, load converis-mechanism-auditor instructions: (workflow-load-instructions "converis-mechanism-auditor")

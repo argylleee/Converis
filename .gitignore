@@ -1,0 +1,19 @@
+# Environment secrets - NEVER commit
+.env
+.env.*
+!.env.example
+
+# Dependencies & Build
+node_modules/
+dist/
+build/
+.next/
+.vite/
+.turbo/
+
+# Taste-skill inspection artifacts
+.taste-skill/
+
+# Local runtime state / cache
+.omega-local/
+*.log

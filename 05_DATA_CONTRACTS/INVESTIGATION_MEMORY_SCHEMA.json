@@ -1,0 +1,126 @@
+{
+  "type": "object",
+  "required": [
+    "investigation_id",
+    "question",
+    "scope",
+    "paper_ids",
+    "verified_findings",
+    "unresolved_gaps",
+    "last_updated"
+  ],
+  "properties": {
+    "investigation_id": {
+      "type": "string"
+    },
+    "question": {
+      "type": "string"
+    },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "population": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "intervention": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pathway": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "human_studies_prioritized": {
+          "type": "boolean"
+        },
+        "papers_inspected": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "search_sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "search_queries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "paper_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "verified_findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "claim": {
+            "type": "string"
+          },
+          "paper_id": {
+            "type": "string"
+          },
+          "source_support_status": {
+            "type": "string"
+          },
+          "caveat": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "unresolved_gaps": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "next_searches": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "last_updated": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

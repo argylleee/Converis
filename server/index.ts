@@ -1,0 +1,311 @@
+import http from 'node:http';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import express from 'express';
+import { WebSocketServer } from 'ws';
+import dotenv from 'dotenv';
+import { OmegaRuntimeAdapter } from './omega-adapter.js';
+import { runResearchInvestigation, SAFETY_DISCLAIMER } from './research-agent.js';
+import { searchEuropePMC, fetchPublicationById } from './literature.js';
+import { InvestigationResult } from './schemas.js';
+
+dotenv.config();
+
+const PORT = Number.parseInt(process.env.PORT || '3005', 10);
+const app = express();
+app.use(express.json({ limit: '2mb' }));
+
+const omegaAdapter = new OmegaRuntimeAdapter();
+const investigationsStore = new Map<string, InvestigationResult>();
+let latestInvestigationId: string | null = null;
+
+// Ensure local persistence folder for session metadata so server restarts preserve history alongside Omega ChromaDB
+const localStateDir = path.join(process.cwd(), '.omega-local');
+const localStorePath = path.join(localStateDir, 'investigations.json');
+if (!fs.existsSync(localStateDir)) {
+  fs.mkdirSync(localStateDir, { recursive: true });
+}
+if (fs.existsSync(localStorePath)) {
+  try {
+    const raw = JSON.parse(fs.readFileSync(localStorePath, 'utf-8')) as InvestigationResult[];
+    for (const inv of raw) {
+      investigationsStore.set(inv.investigation_id, inv);
+      latestInvestigationId = inv.investigation_id;
+    }
+  } catch {
+    // Ignore corrupt local cache
+  }
+}
+
+function saveLocalStore() {
+  try {
+    const arr = Array.from(investigationsStore.values()).slice(-25);
+    fs.writeFileSync(localStorePath, JSON.stringify(arr, null, 2), 'utf-8');
+  } catch {
+    // Non-fatal
+  }
+}
+
+// 1. Health & Omega Runtime Status
+app.get('/api/status', async (_req, res) => {
+  try {
+    const status = await omegaAdapter.getStatus();
+    res.json({
+      ok: true,
+      omega: status,
+      disclaimer: SAFETY_DISCLAIMER,
+      recent_investigations: Array.from(investigationsStore.values())
+        .slice(-10)
+        .reverse()
+        .map((inv) => ({
+          investigation_id: inv.investigation_id,
+          session_id: inv.session_id,
+          question: inv.question,
+          papers_inspected: inv.scope.papers_inspected,
+          unresolved_gaps_count: inv.unresolved_gaps.length,
+          saved_to_omega: inv.memory_status.saved_to_omega,
+          created_at: inv.created_at,
+        })),
+    });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+});
+
+// 2. Start or ensure Omega Docker container is running
+app.post('/api/omega/ensure', async (_req, res) => {
+  try {
+    const status = await omegaAdapter.ensureContainerRunning(PORT);
+    res.json({ ok: true, omega: status });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+});
+
+// 3. Query Native Omega Long-Term Memory (ChromaDB) directly for a new session
+app.post('/api/memory/query', async (req, res) => {
+  try {
+    const query = String(req.body?.query || 'biomedical pathway mechanism investigation').trim();
+    const result = await omegaAdapter.queryNativeMemory(query);
+    res.json({
+      ok: result.succeeded,
+      sexpr: result.sexpr,
+      duration_ms: result.duration_ms,
+      matched_memories: result.matched_memories,
+      raw_output: result.raw_output,
+    });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+});
+
+// 4. Direct Literature Search Tool (callable by Omega container or UI)
+app.post('/api/tools/search-literature', async (req, res) => {
+  try {
+    const query = String(req.body?.query || '').trim();
+    const humanStudiesPriority = req.body?.human_studies_priority !== false;
+    const maxRecords = Number(req.body?.max_records || 8);
+    const result = await searchEuropePMC({
+      query,
+      humanStudiesPriority,
+      maxRecords,
+    });
+    res.json({ ok: true, result });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+});
+
+// 5. Direct Publication Fetch Tool
+app.get('/api/tools/publication/:id', async (req, res) => {
+  try {
+    const pub = await fetchPublicationById(req.params.id);
+    if (!pub) {
+      res.status(404).json({ ok: false, error: 'Publication not found in Europe PMC' });
+      return;
+    }
+    res.json({ ok: true, publication: pub });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+});
+
+// 6. Run Full Research Investigation (with optional SSE streaming or JSON response)
+app.post('/api/investigate', async (req, res) => {
+  const question = String(req.body?.question || '').trim();
+  if (!question || question.length < 5) {
+    res.status(400).json({
+      ok: false,
+      error: 'Please enter a focused biomedical research question (at least 5 characters).',
+    });
+    return;
+  }
+
+  const humanStudiesPrioritized = req.body?.human_studies_prioritized !== false;
+  const maxPapers = Math.min(Math.max(1, Number(req.body?.max_papers || 8)), 10);
+  const sessionId = String(req.body?.session_id || `sess_${crypto.randomUUID().slice(0, 8)}`);
+  const continuePreviousSession = Boolean(req.body?.continue_previous_session);
+
+  try {
+    await omegaAdapter.ensureContainerRunning(PORT);
+    const result = await runResearchInvestigation({
+      question,
+      humanStudiesPrioritized,
+      maxPapers,
+      sessionId,
+      continuePreviousSession,
+      omegaAdapter,
+    });
+
+    investigationsStore.set(result.investigation_id, result);
+    latestInvestigationId = result.investigation_id;
+    saveLocalStore();
+
+    res.json({ ok: true, investigation: result });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+});
+
+// 7. Get Specific Investigation by ID
+app.get('/api/investigations/:id', (req, res) => {
+  const id = req.params.id === 'latest' && latestInvestigationId ? latestInvestigationId : req.params.id;
+  const inv = investigationsStore.get(id);
+  if (!inv) {
+    res.status(404).json({ ok: false, error: 'Investigation not found' });
+    return;
+  }
+  res.json({ ok: true, investigation: inv });
+});
+
+// 8. Export Evidence Trail as JSON or CSV (R19 / AT-19)
+app.get('/api/investigations/:id/export', (req, res) => {
+  const inv = investigationsStore.get(req.params.id);
+  if (!inv) {
+    res.status(404).json({ ok: false, error: 'Investigation not found' });
+    return;
+  }
+  const format = String(req.query.format || 'json').toLowerCase();
+  if (format === 'csv') {
+    const headers = [
+      'investigation_id',
+      'question',
+      'paper_id',
+      'title',
+      'year',
+      'study_design',
+      'access_level',
+      'source_url',
+      'population',
+      'intervention',
+      'comparator',
+      'results_summary',
+      'claim',
+      'claim_type',
+      'mechanism_status',
+      'source_support_status',
+      'supporting_passage',
+      'caveat',
+      'limitations',
+    ];
+    const escapeCsv = (val: unknown) => {
+      if (val === null || val === undefined) return '';
+      const str = String(val).replace(/"/g, '""');
+      return `"${str}"`;
+    };
+    const rows: string[] = [headers.join(',')];
+    for (const p of inv.papers) {
+      for (const er of p.evidence_records) {
+        rows.push(
+          [
+            inv.investigation_id,
+            inv.question,
+            p.paper_id,
+            p.title,
+            p.year,
+            p.study_design,
+            p.access_level,
+            p.source_url,
+            p.population,
+            p.intervention,
+            p.comparator,
+            p.results_summary,
+            er.claim,
+            er.claim_type,
+            er.mechanism_status,
+            er.source_support_status,
+            er.supporting_passage,
+            er.caveat,
+            p.limitations.join('; '),
+          ]
+            .map(escapeCsv)
+            .join(',')
+        );
+      }
+    }
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="converis-${inv.investigation_id}.csv"`);
+    res.send(rows.join('\n'));
+    return;
+  }
+
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="converis-${inv.investigation_id}.json"`);
+  res.send(JSON.stringify(inv, null, 2));
+});
+
+// Serve static production frontend if dist exists
+const distPath = path.join(process.cwd(), 'dist');
+if (fs.existsSync(distPath)) {
+  app.use(express.static(distPath));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(path.join(distPath, 'index.html'));
+  });
+}
+
+const server = http.createServer(app);
+
+// WebSocket Server at /api/omega/ws for SingularityNET Omega `channels/wschat.py`
+const wss = new WebSocketServer({ server, path: '/api/omega/ws' });
+wss.on('connection', (ws) => {
+  omegaAdapter.attachWebSocketClient(ws);
+});
+
+export { app, server, omegaAdapter };
+
+if (process.env.NODE_ENV !== 'test') {
+  server.listen(PORT, () => {
+    console.log(`[Converis] Server listening on http://localhost:${PORT}`);
+    console.log(`[Converis] Omega WebSocket endpoint ready at ws://localhost:${PORT}/api/omega/ws`);
+    omegaAdapter
+      .ensureContainerRunning(PORT)
+      .then((st) => {
+        console.log(
+          `[Converis] Omega container '${st.container_name}' running=${st.container_running} version=${st.version}`
+        );
+      })
+      .catch((err) => {
+        console.warn(`[Converis] Omega container startup notice: ${err instanceof Error ? err.message : String(err)}`);
+      });
+  });
+}
