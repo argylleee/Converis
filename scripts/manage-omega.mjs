@@ -11,7 +11,7 @@ const memoryVolume = process.env.OMEGA_MEMORY_VOLUME || 'omega-memory';
 const port = process.env.PORT || '3005';
 const provider = process.env.OMEGA_PROVIDER || 'OpenAIAPI';
 const openaiapiUrl = process.env.OMEGA_OPENAIAPI_URL || 'https://api.groq.com/openai/v1/';
-const model = process.env.OMEGA_MODEL || 'llama-3.3-70b-versatile';
+const model = process.env.OMEGA_MODEL || 'openai/gpt-oss-120b';
 const apiKey = process.env.OPENAIAPI_API_KEY || '';
 
 if (cmd === 'start') {

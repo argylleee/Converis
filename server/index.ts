@@ -28,10 +28,17 @@ if (!fs.existsSync(localStateDir)) {
 }
 if (fs.existsSync(localStorePath)) {
   try {
-    const raw = JSON.parse(fs.readFileSync(localStorePath, 'utf-8')) as InvestigationResult[];
-    for (const inv of raw) {
-      investigationsStore.set(inv.investigation_id, inv);
-      latestInvestigationId = inv.investigation_id;
+    const parsed = JSON.parse(fs.readFileSync(localStorePath, 'utf-8'));
+    const arr: InvestigationResult[] = Array.isArray(parsed)
+      ? parsed
+      : Array.isArray(parsed?.investigations)
+      ? parsed.investigations.map((entry: unknown) => (Array.isArray(entry) ? entry[1] : entry))
+      : [];
+    for (const inv of arr) {
+      if (inv && inv.investigation_id) {
+        investigationsStore.set(inv.investigation_id, inv);
+        latestInvestigationId = inv.investigation_id;
+      }
     }
   } catch {
     // Ignore corrupt local cache
