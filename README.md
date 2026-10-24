@@ -78,7 +78,7 @@ Per Buildathon Rule 5 (*"Credit everything: Each contributor, reused code, datas
 
 - **Sole Member & Developer:** **Aldrei Santua** (Team Clarteon).
 - **AI Development Tools:**
-  - **Google Antigravity & Devin (Claude 3.5 Sonnet / Opus 5.5):** Full-stack TypeScript/React engineering, UI/UX polish (2-font system, custom SVG evidence map, theme-aware text highlight, session thread forking), and automated test suites.
+  - **Google Antigravity (Gemini 4 Argon) & Devin (Opus 5.5):** Full-stack TypeScript/React engineering, UI/UX polish (2-font system, custom SVG evidence map, theme-aware text highlight, session thread forking), and automated test suites.
   - **ChatGPT:** System prompt design, initial domain planning, project skills definition, and architectural integrity rules.
 - **Data Sources:** Europe PMC REST API (`https://www.ebi.ac.uk/europepmc/webservices/rest/search`). Public literature, abstracts, and open-access metadata only. No personal health information (PHI) or private records are ever ingested.
 - **Component Mocking Status:** **Zero mocked components.** All subsystems are fully functional:
