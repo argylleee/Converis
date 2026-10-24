@@ -1,5 +1,5 @@
 # Converis — Mechanism Gap Auditor
-### *Proving whether molecular mechanisms were actually measured in human trials—or just assumed.*
+### *Verifying whether longevity claims were actually measured in people.*
 
 > **AI Omega Agent Dev Buildathon — Submission Package**  
 > **Track:** Track 01 — Rejuve.bio: Biomedical Research Assistance  
