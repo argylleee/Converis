@@ -219,6 +219,27 @@ app.get('/api/investigations/:id', (req, res) => {
   res.json({ ok: true, investigation: inv });
 });
 
+// 7b. Delete Investigation by ID
+app.delete('/api/investigations/:id', (req, res) => {
+  const id = req.params.id;
+  if (!investigationsStore.has(id)) {
+    res.status(404).json({ ok: false, error: 'Investigation not found' });
+    return;
+  }
+  investigationsStore.delete(id);
+  // Clear any references in other investigations
+  for (const [, v] of investigationsStore.entries()) {
+    if (v.reused_memory?.prior_investigation_id === id) {
+      v.reused_memory.prior_investigation_id = null;
+    }
+  }
+  if (latestInvestigationId === id) {
+    latestInvestigationId = investigationsStore.keys().next().value ?? null;
+  }
+  saveLocalStore();
+  res.json({ ok: true, deleted_id: id });
+});
+
 // 8. Export Evidence Trail as JSON or CSV (R19 / AT-19)
 app.get('/api/investigations/:id/export', (req, res) => {
   const inv = investigationsStore.get(req.params.id);

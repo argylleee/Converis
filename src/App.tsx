@@ -106,7 +106,7 @@ const StatusPill: React.FC<{ status: string }> = ({ status }) => {
 };
 
 export const App: React.FC = () => {
-  const [question, setQuestion] = useState(SEED_QUESTIONS[0].question);
+  const [question, setQuestion] = useState('');
   const [humanOnly, setHumanOnly] = useState(true);
   const [maxPapers, setMaxPapers] = useState(6);
   const [loading, setLoading] = useState(false);
@@ -114,6 +114,9 @@ export const App: React.FC = () => {
   const [investigation, setInvestigation] = useState<InvestigationResult | null>(null);
   const [initialLoadDone, setInitialLoadDone] = useState(false);
   const [selectedPaper, setSelectedPaper] = useState<PaperEvidence | null>(null);
+
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = React.useRef<any>(null);
 
   const [view, setView] = useState<View>('overview');
   const [composing, setComposing] = useState(false);
@@ -256,7 +259,83 @@ export const App: React.FC = () => {
     }
   };
 
+  const toggleListening = () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert('Voice recognition is not supported in this browser. Please use Chrome, Edge, or Safari.');
+      return;
+    }
+    if (isListening) {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      setIsListening(false);
+      return;
+    }
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
+      recognition.onresult = (event: any) => {
+        let transcript = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            transcript += event.results[i][0].transcript;
+          }
+        }
+        if (transcript.trim()) {
+          setQuestion((prev) => (prev ? `${prev.trim()} ${transcript.trim()}` : transcript.trim()));
+        }
+      };
+      recognition.onerror = () => setIsListening(false);
+      recognition.onend = () => setIsListening(false);
+      recognition.start();
+      recognitionRef.current = recognition;
+      setIsListening(true);
+    } catch {
+      setIsListening(false);
+    }
+  };
+
+  const handleDeleteSession = async (id: string, e?: React.MouseEvent) => {
+    if (e) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+    if (!window.confirm(`Delete audit session ${id} permanently?`)) return;
+    try {
+      const res = await fetch(`/api/investigations/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`Server returned ${res.status}`);
+      setSessions((prev) => prev.filter((s) => s.investigation_id !== id));
+      if (investigation?.investigation_id === id) {
+        const remaining = sessions.filter((s) => s.investigation_id !== id);
+        if (remaining.length > 0) {
+          handleSelectSession(remaining[0].investigation_id);
+        } else {
+          setInvestigation(null);
+          startCompose();
+        }
+      }
+      refreshSessionsAndStatus();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const startCompose = () => {
+    setQuestion('');
+    setComposing(true);
+    setError(null);
+    setMobileMenuOpen(false);
+  };
+
+  const reviseQuestion = () => {
+    if (investigation) setQuestion(investigation.question);
     setComposing(true);
     setError(null);
     setMobileMenuOpen(false);
@@ -431,24 +510,47 @@ export const App: React.FC = () => {
                 const stamp = formatShortDate(s.created_at);
                 return (
                   <li key={s.investigation_id} className="session-group">
-                    <button
-                      type="button"
-                      className={`session ${active ? 'active' : ''}`}
-                      aria-current={active ? 'true' : undefined}
-                      onClick={() => handleSelectSession(s.investigation_id)}
-                    >
-                      <span className="session-q">{s.question}</span>
-                      <span className="session-quick num">
-                        <span className="session-stats">
-                          {s.saved_to_omega && <span className="saved-dot" title="Saved to Omega memory" />}
-                          <span>
-                            {s.papers_inspected} {s.papers_inspected === 1 ? 'study' : 'studies'} · {s.unresolved_gaps_count}{' '}
-                            {s.unresolved_gaps_count === 1 ? 'gap' : 'gaps'}
+                    <div className="session-card-row">
+                      <button
+                        type="button"
+                        className={`session ${active ? 'active' : ''}`}
+                        aria-current={active ? 'true' : undefined}
+                        onClick={() => handleSelectSession(s.investigation_id)}
+                      >
+                        <span className="session-q">{s.question}</span>
+                        <span className="session-quick num">
+                          <span className="session-stats">
+                            {s.saved_to_omega && <span className="saved-dot" title="Saved to Omega memory" />}
+                            <span>
+                              {s.papers_inspected} {s.papers_inspected === 1 ? 'study' : 'studies'} · {s.unresolved_gaps_count}{' '}
+                              {s.unresolved_gaps_count === 1 ? 'gap' : 'gaps'}
+                            </span>
                           </span>
+                          {stamp && <span className="session-time">{stamp}</span>}
                         </span>
-                        {stamp && <span className="session-time">{stamp}</span>}
-                      </span>
-                    </button>
+                      </button>
+                      <details className="session-popover">
+                        <summary className="session-dots" aria-label="Audit options" title="Audit options">
+                          <svg viewBox="0 0 16 16" fill="currentColor" className="icon dots-icon" aria-hidden="true">
+                            <circle cx="8" cy="3.5" r="1.3" />
+                            <circle cx="8" cy="8" r="1.3" />
+                            <circle cx="8" cy="12.5" r="1.3" />
+                          </svg>
+                        </summary>
+                        <div className="session-menu">
+                          <button
+                            type="button"
+                            className="session-action delete"
+                            onClick={(e) => {
+                              e.currentTarget.closest('details')?.removeAttribute('open');
+                              handleDeleteSession(s.investigation_id, e);
+                            }}
+                          >
+                            Delete audit
+                          </button>
+                        </div>
+                      </details>
+                    </div>
                     {forks.length > 0 && (
                       <ul className="session-forks" aria-label="Continued threads">
                         {forks.map((f, idx) => {
@@ -457,26 +559,49 @@ export const App: React.FC = () => {
                           const sameQ = f.question.trim() === s.question.trim();
                           return (
                             <li key={f.investigation_id}>
-                              <button
-                                type="button"
-                                className={`session-fork ${forkActive ? 'active' : ''}`}
-                                aria-current={forkActive ? 'true' : undefined}
-                                onClick={() => handleSelectSession(f.investigation_id)}
-                              >
-                                <span className="fork-title">
-                                  {sameQ ? `Continued thread #${idx + 1}` : f.question}
-                                </span>
-                                <span className="fork-quick num">
-                                  <span className="session-stats">
-                                    {f.saved_to_omega && <span className="saved-dot" title="Saved to Omega memory" />}
-                                    <span>
-                                      {f.papers_inspected} {f.papers_inspected === 1 ? 'study' : 'studies'} ·{' '}
-                                      {f.unresolved_gaps_count} {f.unresolved_gaps_count === 1 ? 'gap' : 'gaps'}
-                                    </span>
+                              <div className="session-card-row">
+                                <button
+                                  type="button"
+                                  className={`session-fork ${forkActive ? 'active' : ''}`}
+                                  aria-current={forkActive ? 'true' : undefined}
+                                  onClick={() => handleSelectSession(f.investigation_id)}
+                                >
+                                  <span className="fork-title">
+                                    {sameQ ? `Continued thread #${idx + 1}` : f.question}
                                   </span>
-                                  {forkStamp && <span className="session-time">{forkStamp}</span>}
-                                </span>
-                              </button>
+                                  <span className="fork-quick num">
+                                    <span className="session-stats">
+                                      {f.saved_to_omega && <span className="saved-dot" title="Saved to Omega memory" />}
+                                      <span>
+                                        {f.papers_inspected} {f.papers_inspected === 1 ? 'study' : 'studies'} ·{' '}
+                                        {f.unresolved_gaps_count} {f.unresolved_gaps_count === 1 ? 'gap' : 'gaps'}
+                                      </span>
+                                    </span>
+                                    {forkStamp && <span className="session-time">{forkStamp}</span>}
+                                  </span>
+                                </button>
+                                <details className="session-popover fork-popover">
+                                  <summary className="session-dots" aria-label="Thread options" title="Thread options">
+                                    <svg viewBox="0 0 16 16" fill="currentColor" className="icon dots-icon" aria-hidden="true">
+                                      <circle cx="8" cy="3.5" r="1.3" />
+                                      <circle cx="8" cy="8" r="1.3" />
+                                      <circle cx="8" cy="12.5" r="1.3" />
+                                    </svg>
+                                  </summary>
+                                  <div className="session-menu">
+                                    <button
+                                      type="button"
+                                      className="session-action delete"
+                                      onClick={(e) => {
+                                        e.currentTarget.closest('details')?.removeAttribute('open');
+                                        handleDeleteSession(f.investigation_id, e);
+                                      }}
+                                    >
+                                      Delete thread
+                                    </button>
+                                  </div>
+                                </details>
+                              </div>
                             </li>
                           );
                         })}
@@ -556,9 +681,25 @@ export const App: React.FC = () => {
                 handleRun(false);
               }}
             >
-              <label htmlFor="question-input" className="field-label">
-                Research question
-              </label>
+              <div className="field-head">
+                <label htmlFor="question-input" className="field-label">
+                  Research question
+                </label>
+                <button
+                  type="button"
+                  className={`btn-voice ${isListening ? 'listening' : ''}`}
+                  onClick={toggleListening}
+                  title={isListening ? 'Listening… click to stop' : 'Prompt via voice (Speech to text)'}
+                  aria-pressed={isListening}
+                >
+                  <span className={`voice-dot ${isListening ? 'pulse' : ''}`} aria-hidden="true" />
+                  <svg className="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                    <path d="M8 2a2.5 2.5 0 0 0-2.5 2.5v4a2.5 2.5 0 0 0 5 0v-4A2.5 2.5 0 0 0 8 2Z" />
+                    <path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2.5M5.5 14.5h5" strokeLinecap="round" />
+                  </svg>
+                  <span>{isListening ? 'Listening…' : 'Voice input'}</span>
+                </button>
+              </div>
               <textarea
                 id="question-input"
                 className="question-input"
@@ -586,38 +727,57 @@ export const App: React.FC = () => {
                   </button>
                   <span className="option-state">{humanOnly ? 'On' : 'Off'}</span>
                 </div>
-                <div className="option">
-                  <span className="option-label" id="cap-label">
-                    Studies to inspect
-                  </span>
-                  <div
-                    className="choice"
-                    role="radiogroup"
-                    aria-labelledby="cap-label"
-                    onKeyDown={(e) => {
-                      const caps = [5, 6, 8, 10];
-                      const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-                      if (!d) return;
-                      e.preventDefault();
-                      const next = caps[(caps.indexOf(maxPapers) + d + caps.length) % caps.length];
-                      setMaxPapers(next);
-                      (e.currentTarget.children[caps.indexOf(next)] as HTMLElement).focus();
-                    }}
-                  >
-                    {[5, 6, 8, 10].map((n) => (
-                      <button
-                        key={n}
-                        type="button"
-                        role="radio"
-                        tabIndex={maxPapers === n ? 0 : -1}
-                        aria-checked={maxPapers === n}
-                        className={maxPapers === n ? 'on' : ''}
-                        onClick={() => setMaxPapers(n)}
-                        disabled={loading}
-                      >
-                        {n}
-                      </button>
-                    ))}
+                <div className="option cap-option">
+                  <div className="cap-info">
+                    <span className="option-label" id="cap-label">
+                      Studies to inspect
+                    </span>
+                    <span className="cap-readout num">
+                      <strong>{maxPapers}</strong> {maxPapers === 1 ? 'study' : 'studies'}
+                    </span>
+                  </div>
+                  <div className="cap-control" role="group" aria-labelledby="cap-label">
+                    <button
+                      type="button"
+                      className="cap-step-btn"
+                      aria-label="Decrease papers"
+                      onClick={() => setMaxPapers((n) => Math.max(1, n - 1))}
+                      disabled={loading || maxPapers <= 1}
+                    >
+                      <Icon><path d="M3.5 8h9" strokeLinecap="round" /></Icon>
+                    </button>
+                    <input
+                      type="range"
+                      min="1"
+                      max="10"
+                      value={maxPapers}
+                      onChange={(e) => setMaxPapers(Number(e.target.value))}
+                      className="cap-slider"
+                      aria-label="Number of studies to inspect (1 to 10)"
+                      disabled={loading}
+                    />
+                    <button
+                      type="button"
+                      className="cap-step-btn"
+                      aria-label="Increase papers"
+                      onClick={() => setMaxPapers((n) => Math.min(10, n + 1))}
+                      disabled={loading || maxPapers >= 10}
+                    >
+                      <Icon><path d="M8 3.5v9M3.5 8h9" strokeLinecap="round" /></Icon>
+                    </button>
+                    <div className="cap-presets" role="group" aria-label="Quick study count presets">
+                      {[3, 5, 8, 10].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          className={`cap-preset num ${maxPapers === n ? 'active' : ''}`}
+                          onClick={() => setMaxPapers(n)}
+                          disabled={loading}
+                        >
+                          {n}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -696,7 +856,7 @@ export const App: React.FC = () => {
                   )}
                 </div>
               <div className="page-actions">
-                <button type="button" className="btn ghost" onClick={startCompose}>
+                <button type="button" className="btn ghost" onClick={reviseQuestion} title="Revise and re-run this question">
                   Revise question
                 </button>
                 <details className="menu">
@@ -710,6 +870,21 @@ export const App: React.FC = () => {
                     </a>
                   </div>
                 </details>
+                <button
+                  type="button"
+                  className="btn ghost danger"
+                  onClick={() => handleDeleteSession(investigation.investigation_id)}
+                  title="Delete this audit session"
+                >
+                  <Icon>
+                    <path
+                      d="M3 4.5h10M6 4.5V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M5.5 6.5v6M8 6.5v6M10.5 6.5v6M4 4.5l.7 9a1.5 1.5 0 0 0 1.5 1.5h3.6a1.5 1.5 0 0 0 1.5-1.5l.7-9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </Icon>
+                  Delete
+                </button>
                 <button
                   type="button"
                   className="btn primary"
