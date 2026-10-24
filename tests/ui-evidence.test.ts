@@ -103,4 +103,40 @@ describe('groupSessions', () => {
     expect(grouped[0].root.investigation_id).toBe('inv_main');
     expect(grouped[0].forks.map((f) => f.investigation_id)).toEqual(['inv_fork_1', 'inv_fork_2']);
   });
+  it('identifies child forks for cascading deletion when a root session is targeted', () => {
+    const sessions = [
+      {
+        investigation_id: 'inv_child',
+        created_at: '2026-03-19T03:00:00Z',
+        question: 'Child thread',
+        papers_inspected: 4,
+        unresolved_gaps_count: 1,
+        saved_to_omega: true,
+        is_followup_session: true,
+        parent_investigation_id: 'inv_root',
+      },
+      {
+        investigation_id: 'inv_root',
+        created_at: '2026-03-19T02:00:00Z',
+        question: 'Root session',
+        papers_inspected: 5,
+        unresolved_gaps_count: 2,
+        saved_to_omega: true,
+        is_followup_session: false,
+        parent_investigation_id: null,
+      },
+    ];
+
+    const groups = groupSessions(sessions);
+    const targetGroup = groups.find((g) => g.root.investigation_id === 'inv_root');
+    expect(targetGroup).toBeDefined();
+    expect(targetGroup?.forks).toHaveLength(1);
+    expect(targetGroup?.forks[0].investigation_id).toBe('inv_child');
+
+    // Cascading deletion removes both root and child
+    const childIds = targetGroup?.forks.map((f) => f.investigation_id) || [];
+    const allDeleted = new Set(['inv_root', ...childIds]);
+    const remaining = sessions.filter((s) => !allDeleted.has(s.investigation_id));
+    expect(remaining).toHaveLength(0);
+  });
 });

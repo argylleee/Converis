@@ -321,7 +321,13 @@ export const App: React.FC = () => {
     }
   };
 
-  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string; isFork?: boolean } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    id: string;
+    title: string;
+    isFork?: boolean;
+    forkCount?: number;
+    childIds?: string[];
+  } | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
   useEffect(() => {
@@ -341,23 +347,39 @@ export const App: React.FC = () => {
     }
     document.querySelectorAll('.session-popover[open]').forEach((d) => d.removeAttribute('open'));
     const matched = sessions.find((s) => s.investigation_id === id);
+
+    // Compute whether this is a root session with child forks
+    const groups = groupSessions(sessions);
+    const group = groups.find((g) => g.root.investigation_id === id);
+    const forkCount = !isFork && group ? group.forks.length : 0;
+    const childIds = !isFork && group ? group.forks.map((f) => f.investigation_id) : [];
+
     setDeleteTarget({
       id,
       title: title || matched?.question || id,
       isFork: Boolean(isFork),
+      forkCount,
+      childIds,
     });
   };
 
   const executeDeleteSession = async () => {
     if (!deleteTarget) return;
     const id = deleteTarget.id;
+    const allTargetIds = new Set<string>([id, ...(deleteTarget.childIds || [])]);
     setDeleteBusy(true);
     try {
       const res = await fetch(`/api/investigations/${id}`, { method: 'DELETE' });
       if (!res.ok) throw new Error(`Server returned ${res.status}`);
-      setSessions((prev) => prev.filter((s) => s.investigation_id !== id));
-      if (investigation?.investigation_id === id) {
-        const remaining = sessions.filter((s) => s.investigation_id !== id);
+      const data = await res.json().catch(() => ({}));
+      if (Array.isArray(data?.deleted_ids)) {
+        data.deleted_ids.forEach((did: string) => allTargetIds.add(did));
+      }
+
+      setSessions((prev) => prev.filter((s) => !allTargetIds.has(s.investigation_id)));
+
+      if (investigation && allTargetIds.has(investigation.investigation_id)) {
+        const remaining = sessions.filter((s) => !allTargetIds.has(s.investigation_id));
         if (remaining.length > 0) {
           handleSelectSession(remaining[0].investigation_id);
         } else {
@@ -704,12 +726,8 @@ export const App: React.FC = () => {
             ))}
           </div>
           </div>
-          <div className="side-foot-meta">
-            <span className="side-foot-tag">Converis</span>
-            <span className="side-foot-sep">/</span>
-            <span>Clarteon</span>
-            <span className="side-foot-sep">·</span>
-            <span className="side-foot-track">Track 01</span>
+          <div className="side-foot-tagline" title="Converis: The mechanism gap auditor for human longevity research">
+            Auditing whether longevity mechanisms were actually tested in humans.
           </div>
         </div>
       </aside>
@@ -933,11 +951,23 @@ export const App: React.FC = () => {
                 <button
                   type="button"
                   className="btn ghost danger"
-                  onClick={(e) => requestDeleteSession(investigation.investigation_id, investigation.question, false, e)}
-                  title="Delete this audit session"
+                  onClick={(e) => {
+                    const isFork = Boolean(
+                      investigation.is_followup_session ||
+                      investigation.reused_memory?.prior_investigation_id
+                    );
+                    requestDeleteSession(investigation.investigation_id, investigation.question, isFork, e);
+                  }}
+                  title={
+                    investigation.is_followup_session || investigation.reused_memory?.prior_investigation_id
+                      ? 'Delete this continued thread'
+                      : 'Delete this audit session'
+                  }
                 >
                   <TrashIcon />
-                  Delete
+                  {investigation.is_followup_session || investigation.reused_memory?.prior_investigation_id
+                    ? 'Delete thread'
+                    : 'Delete'}
                 </button>
                 <button
                   type="button"
@@ -1759,15 +1789,28 @@ export const App: React.FC = () => {
             </div>
             <div className="confirm-body">
               <h3 id="confirm-delete-title" className="confirm-title">
-                {deleteTarget.isFork ? 'Delete continued thread?' : 'Delete audit session?'}
+                {deleteTarget.isFork
+                  ? 'Delete continued thread?'
+                  : deleteTarget.forkCount && deleteTarget.forkCount > 0
+                  ? `Delete audit session and ${deleteTarget.forkCount} continued thread${deleteTarget.forkCount > 1 ? 's' : ''}?`
+                  : 'Delete audit session?'}
               </h3>
               <p id="confirm-delete-desc" className="confirm-desc">
-                Are you sure you want to permanently delete this {deleteTarget.isFork ? 'continued thread' : 'audit session'}?
+                {deleteTarget.isFork
+                  ? 'Are you sure you want to permanently delete this continued thread?'
+                  : deleteTarget.forkCount && deleteTarget.forkCount > 0
+                  ? `Are you sure you want to delete this audit session? All ${deleteTarget.forkCount} associated continued thread${deleteTarget.forkCount > 1 ? 's will' : ' will'} be permanently deleted with it in one go.`
+                  : 'Are you sure you want to permanently delete this audit session?'}
               </p>
               <div className="confirm-target-box">
                 <span className="confirm-target-q">{deleteTarget.title}</span>
                 <span className="confirm-target-id num">{deleteTarget.id}</span>
               </div>
+              {Boolean(deleteTarget.forkCount && deleteTarget.forkCount > 0) && (
+                <div className="confirm-cascade-notice">
+                  Includes {deleteTarget.forkCount} continued thread{deleteTarget.forkCount > 1 ? 's' : ''} linked to this audit.
+                </div>
+              )}
               <p className="confirm-note">
                 This permanently erases the audit ledger, verified quotations, and Omega episodic memory traces. This action cannot be undone.
               </p>
@@ -1788,7 +1831,13 @@ export const App: React.FC = () => {
                 onClick={executeDeleteSession}
                 disabled={deleteBusy}
               >
-                {deleteBusy ? 'Deleting…' : deleteTarget.isFork ? 'Delete thread' : 'Delete permanently'}
+                {deleteBusy
+                  ? 'Deleting…'
+                  : deleteTarget.isFork
+                  ? 'Delete thread'
+                  : deleteTarget.forkCount && deleteTarget.forkCount > 0
+                  ? 'Delete audit and threads'
+                  : 'Delete permanently'}
               </button>
             </div>
           </div>

@@ -177,15 +177,36 @@ app.post('/api/investigate', async (req, res) => {
       : null;
 
   try {
-    await omegaAdapter.ensureContainerRunning(PORT);
-    const result = await runResearchInvestigation({
-      question,
-      humanStudiesPrioritized,
-      maxPapers,
-      sessionId,
-      continuePreviousSession,
-      omegaAdapter,
-    });
+    let result: InvestigationResult | null = null;
+    let lastInvestigateError: unknown = null;
+
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        await omegaAdapter.ensureContainerRunning(PORT).catch((err) => {
+          console.warn(`[Omega] Container health note: ${err instanceof Error ? err.message : String(err)}`);
+        });
+
+        result = await runResearchInvestigation({
+          question,
+          humanStudiesPrioritized,
+          maxPapers,
+          sessionId,
+          continuePreviousSession,
+          omegaAdapter,
+        });
+        break;
+      } catch (err) {
+        lastInvestigateError = err;
+        console.warn(`[Investigate] Attempt ${attempt} failed (${err instanceof Error ? err.message : String(err)}). Retrying...`);
+        if (attempt < 2) {
+          await new Promise((resolve) => setTimeout(resolve, 800));
+        }
+      }
+    }
+
+    if (!result) {
+      throw lastInvestigateError || new Error('Investigation failed after retry.');
+    }
 
     if (continuePreviousSession && parentInvestigationId && result.reused_memory) {
       result.reused_memory.prior_investigation_id = parentInvestigationId;
@@ -219,25 +240,45 @@ app.get('/api/investigations/:id', (req, res) => {
   res.json({ ok: true, investigation: inv });
 });
 
-// 7b. Delete Investigation by ID
+// 7b. Delete Investigation by ID (with cascading child thread cleanup)
 app.delete('/api/investigations/:id', (req, res) => {
   const id = req.params.id;
   if (!investigationsStore.has(id)) {
     res.status(404).json({ ok: false, error: 'Investigation not found' });
     return;
   }
-  investigationsStore.delete(id);
-  // Clear any references in other investigations
+
+  // Collect root id and all child investigation IDs (transitive follow-ups)
+  const toDelete = new Set<string>([id]);
+  let added = true;
+  while (added) {
+    added = false;
+    for (const [k, v] of investigationsStore.entries()) {
+      if (!toDelete.has(k) && v.reused_memory?.prior_investigation_id && toDelete.has(v.reused_memory.prior_investigation_id)) {
+        toDelete.add(k);
+        added = true;
+      }
+    }
+  }
+
+  const deletedIds = Array.from(toDelete);
+  for (const delId of deletedIds) {
+    investigationsStore.delete(delId);
+  }
+
+  // Clear any references in remaining investigations
   for (const [, v] of investigationsStore.entries()) {
-    if (v.reused_memory?.prior_investigation_id === id) {
+    if (v.reused_memory?.prior_investigation_id && toDelete.has(v.reused_memory.prior_investigation_id)) {
       v.reused_memory.prior_investigation_id = null;
     }
   }
-  if (latestInvestigationId === id) {
+
+  if (latestInvestigationId && toDelete.has(latestInvestigationId)) {
     latestInvestigationId = investigationsStore.keys().next().value ?? null;
   }
+
   saveLocalStore();
-  res.json({ ok: true, deleted_id: id });
+  res.json({ ok: true, deleted_id: id, deleted_ids: deletedIds });
 });
 
 // 8. Export Evidence Trail as JSON or CSV (R19 / AT-19)

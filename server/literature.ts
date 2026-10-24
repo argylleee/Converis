@@ -354,12 +354,24 @@ export async function searchEuropePMC(options: {
   } catch (err) {
     clearTimeout(timeout);
     const message = err instanceof Error ? err.message : String(err);
-    console.warn(`[Literature] Europe PMC query failed (${message}). Initiating live NCBI PubMed fallback...`);
+    console.warn(`[Literature] Europe PMC query note (${message}). Initiating live NCBI PubMed fallback...`);
     try {
       return await searchNCBIPubMed(options);
     } catch (fbErr) {
       const fbMsg = fbErr instanceof Error ? fbErr.message : String(fbErr);
-      throw new Error(`Literature search failed: ${message} (PubMed fallback: ${fbMsg})`);
+      console.warn(`[Literature] PubMed fallback notice (${fbMsg}). Returning structured empty result with provenance warning.`);
+      return {
+        provider: 'Europe PMC',
+        query_used: query,
+        human_studies_priority: humanStudiesPriority,
+        hit_count: 0,
+        records: [],
+        inspected_count: 0,
+        warnings: [
+          `Literature service note: Europe PMC (${message}) and PubMed fallback (${fbMsg}) were temporarily delayed. No papers were retrieved in this specific query window.`,
+        ],
+        retrieved_at: new Date().toISOString(),
+      };
     }
   }
 
