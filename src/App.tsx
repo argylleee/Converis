@@ -321,12 +321,37 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleDeleteSession = async (id: string, e?: React.MouseEvent) => {
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string; isFork?: boolean } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && deleteTarget && !deleteBusy) {
+        setDeleteTarget(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [deleteTarget, deleteBusy]);
+
+  const requestDeleteSession = (id: string, title?: string, isFork?: boolean, e?: React.MouseEvent) => {
     if (e) {
       e.stopPropagation();
       e.preventDefault();
     }
-    if (!window.confirm(`Delete audit session ${id} permanently?`)) return;
+    document.querySelectorAll('.session-popover[open]').forEach((d) => d.removeAttribute('open'));
+    const matched = sessions.find((s) => s.investigation_id === id);
+    setDeleteTarget({
+      id,
+      title: title || matched?.question || id,
+      isFork: Boolean(isFork),
+    });
+  };
+
+  const executeDeleteSession = async () => {
+    if (!deleteTarget) return;
+    const id = deleteTarget.id;
+    setDeleteBusy(true);
     try {
       const res = await fetch(`/api/investigations/${id}`, { method: 'DELETE' });
       if (!res.ok) throw new Error(`Server returned ${res.status}`);
@@ -341,8 +366,11 @@ export const App: React.FC = () => {
         }
       }
       refreshSessionsAndStatus();
+      setDeleteTarget(null);
     } catch (err) {
-      alert(err instanceof Error ? err.message : String(err));
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDeleteBusy(false);
     }
   };
 
@@ -562,7 +590,7 @@ export const App: React.FC = () => {
                             className="session-action delete"
                             onClick={(e) => {
                               e.currentTarget.closest('details')?.removeAttribute('open');
-                              handleDeleteSession(s.investigation_id, e);
+                              requestDeleteSession(s.investigation_id, s.question, false, e);
                             }}
                           >
                             <TrashIcon className="icon action-icon" />
@@ -614,7 +642,7 @@ export const App: React.FC = () => {
                                       className="session-action delete"
                                       onClick={(e) => {
                                         e.currentTarget.closest('details')?.removeAttribute('open');
-                                        handleDeleteSession(f.investigation_id, e);
+                                        requestDeleteSession(f.investigation_id, f.question, true, e);
                                       }}
                                     >
                                       <TrashIcon className="icon action-icon" />
@@ -901,7 +929,7 @@ export const App: React.FC = () => {
                 <button
                   type="button"
                   className="btn ghost danger"
-                  onClick={() => handleDeleteSession(investigation.investigation_id)}
+                  onClick={(e) => requestDeleteSession(investigation.investigation_id, investigation.question, false, e)}
                   title="Delete this audit session"
                 >
                   <TrashIcon />
@@ -1705,6 +1733,61 @@ export const App: React.FC = () => {
               </>
             )}
           </aside>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div
+          className="modal-scrim"
+          role="presentation"
+          onClick={() => !deleteBusy && setDeleteTarget(null)}
+        >
+          <div
+            className="confirm-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="confirm-delete-title"
+            aria-describedby="confirm-delete-desc"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="confirm-icon-wrap" aria-hidden="true">
+              <TrashIcon className="icon confirm-trash-icon" />
+            </div>
+            <div className="confirm-body">
+              <h3 id="confirm-delete-title" className="confirm-title">
+                {deleteTarget.isFork ? 'Delete continued thread?' : 'Delete audit session?'}
+              </h3>
+              <p id="confirm-delete-desc" className="confirm-desc">
+                Are you sure you want to permanently delete this {deleteTarget.isFork ? 'continued thread' : 'audit session'}?
+              </p>
+              <div className="confirm-target-box">
+                <span className="confirm-target-q">{deleteTarget.title}</span>
+                <span className="confirm-target-id num">{deleteTarget.id}</span>
+              </div>
+              <p className="confirm-note">
+                This permanently erases the audit ledger, verified quotations, and Omega episodic memory traces. This action cannot be undone.
+              </p>
+            </div>
+            <div className="confirm-actions">
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleteBusy}
+                autoFocus
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn danger"
+                onClick={executeDeleteSession}
+                disabled={deleteBusy}
+              >
+                {deleteBusy ? 'Deleting…' : 'Delete permanently'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
