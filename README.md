@@ -49,7 +49,7 @@ flowchart TD
     end
 
     subgraph EXT ["External Services"]
-        Q["Europe PMC REST API (Public Literature)"]
+        Q["Europe PMC REST API & NCBI PubMed Fallback"]
         R["LLM Neural Core (Groq / OpenAI API)"]
     end
 
@@ -81,13 +81,13 @@ Per Buildathon Rule 5 (*"Credit everything: Each contributor, reused code, datas
 - **AI Development Tools:**
   - **Google Antigravity (Gemini 4 Argon) & Devin (Opus 5.5):** Full-stack TypeScript/React engineering, UI/UX polish (2-font system, custom SVG evidence map, theme-aware text highlight, session thread forking), and automated test suites.
   - **ChatGPT:** System prompt design, initial domain planning, project skills definition, and architectural integrity rules.
-- **Data Sources:** Europe PMC REST API (`https://www.ebi.ac.uk/europepmc/webservices/rest/search`). Public literature, abstracts, and open-access metadata only. No personal health information (PHI) or private records are ever ingested.
+- **Data Sources:** Europe PMC REST API (`https://www.ebi.ac.uk/europepmc/webservices/rest/search`) with automatic live failover to NCBI PubMed E-Utilities. Public literature, abstracts, and open-access metadata only. No personal health information (PHI) or private records are ever ingested.
 - **Component Mocking Status:** **Zero mocked components.** All subsystems are fully functional:
   - Omega agent runs in the official Docker container `singularitynet/omega:v0.1.20`.
   - Long-term memory persists in native ChromaDB (`/PeTTa/repos/Omega/memory/chroma_db`) and MeTTa episodic logs (`history.metta`).
-  - Literature queries execute live against Europe PMC.
+  - Literature queries execute live against Europe PMC (with automated failover to NCBI PubMed).
   - Quotation verification runs deterministic substring matching against retrieved source text.
-- **Verification Evidence:** **29 / 29 automated tests pass** (`tests/acceptance.test.ts` and `tests/ui-evidence.test.ts`).
+- **Verification Evidence:** **30 / 30 automated tests pass** (`tests/acceptance.test.ts` and `tests/ui-evidence.test.ts`).
 
 ---
 
@@ -99,8 +99,9 @@ Per Buildathon Rule 5 (*"Credit everything: Each contributor, reused code, datas
    - Native Subjective Truth Value `(stv f c)` evaluations based on NARS / MeTTa formal logic (`lib_nal.metta`).
    - Cross-session memory recall & thread forking: Queries previously audited gaps in fresh follow-up sessions and nests continued threads directly below their parent main session.
 
-2. **Europe PMC Literature Retrieval Tool:**
+2. **Resilient Literature Retrieval (Europe PMC + NCBI PubMed Fallback):**
    - Real-time search against Europe PMC REST API.
+   - **Automatic Outage Failover:** Europe PMC query errors or service outages (e.g. HTTP 503 maintenance outages) seamlessly switch to live NCBI PubMed E-Utilities (`esearch` + `efetch`) without interrupting user audits.
    - Automated study design classification (RCT, Clinical Trial, Cohort Study, Preclinical).
    - Strict prioritization of human clinical studies over animal/in vitro models.
    - Max 10 papers per investigation (R9) to prevent information overload and hallucination.
