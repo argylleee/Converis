@@ -1784,7 +1784,7 @@ export const App: React.FC = () => {
                 onClick={executeDeleteSession}
                 disabled={deleteBusy}
               >
-                {deleteBusy ? 'Deleting…' : 'Delete permanently'}
+                {deleteBusy ? 'Deleting…' : deleteTarget.isFork ? 'Delete thread' : 'Delete permanently'}
               </button>
             </div>
           </div>

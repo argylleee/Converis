@@ -17,3 +17,7 @@ build/
 # Local runtime state / cache
 .omega-local/
 *.log
+
+# Demo assets (local only - not tracked in public repo)
+09_DEMO/
+12_REMOTION_DEMO/

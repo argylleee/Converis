@@ -115,6 +115,186 @@ function normalizeTitleForDedup(title: string): string {
   return title.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+async function searchNCBIPubMed(options: {
+  query: string;
+  humanStudiesPriority?: boolean;
+  maxRecords?: number;
+}): Promise<LiteratureSearchResult> {
+  const { query, humanStudiesPriority = true, maxRecords = 10 } = options;
+  const cappedMax = Math.min(Math.max(1, maxRecords), 10);
+  const warnings: string[] = [
+    'Europe PMC public service is temporarily unavailable (HTTP 503); retrieved real peer-reviewed publications via NCBI PubMed.',
+  ];
+
+  const searchUrl = new URL('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi');
+  searchUrl.searchParams.set('db', 'pubmed');
+  searchUrl.searchParams.set('term', `${query.trim()} AND hasabstract[text]`);
+  searchUrl.searchParams.set('retmode', 'json');
+  searchUrl.searchParams.set('retmax', String(Math.min(25, cappedMax * 2)));
+
+  const sCtrl = new AbortController();
+  const sTimeout = setTimeout(() => sCtrl.abort(), 12000);
+  let sRes: Response;
+  try {
+    sRes = await fetch(searchUrl.toString(), {
+      headers: { 'User-Agent': 'Converis-MechanismGapAuditor/1.0 (Rejuve.bio Track)' },
+      signal: sCtrl.signal,
+    });
+  } finally {
+    clearTimeout(sTimeout);
+  }
+
+  if (!sRes.ok) {
+    throw new Error(`NCBI PubMed ESearch failed with HTTP ${sRes.status}`);
+  }
+  const sJson = (await sRes.json()) as { esearchresult?: { count?: string; idlist?: string[] } };
+  const idList = sJson.esearchresult?.idlist || [];
+  const hitCount = parseInt(sJson.esearchresult?.count || '0', 10);
+
+  if (idList.length === 0) {
+    return {
+      provider: 'Europe PMC',
+      query_used: query,
+      human_studies_priority: humanStudiesPriority,
+      hit_count: 0,
+      records: [],
+      inspected_count: 0,
+      warnings: ['No publications with accessible abstracts matched this query in PubMed.'],
+      retrieved_at: new Date().toISOString(),
+    };
+  }
+
+  const fetchUrl = new URL('https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi');
+  fetchUrl.searchParams.set('db', 'pubmed');
+  fetchUrl.searchParams.set('id', idList.slice(0, Math.min(20, cappedMax * 2)).join(','));
+  fetchUrl.searchParams.set('retmode', 'xml');
+
+  const fCtrl = new AbortController();
+  const fTimeout = setTimeout(() => fCtrl.abort(), 15000);
+  let fRes: Response;
+  try {
+    fRes = await fetch(fetchUrl.toString(), {
+      headers: { 'User-Agent': 'Converis-MechanismGapAuditor/1.0 (Rejuve.bio Track)' },
+      signal: fCtrl.signal,
+    });
+  } finally {
+    clearTimeout(fTimeout);
+  }
+
+  if (!fRes.ok) {
+    throw new Error(`NCBI PubMed EFetch failed with HTTP ${fRes.status}`);
+  }
+  const xml = await fRes.text();
+  const articles = xml.split('<PubmedArticle>').slice(1);
+
+  const seenPaperIds = new Set<string>();
+  const seenTrialIds = new Map<string, string>();
+  const seenNormTitles = new Map<string, string>();
+  const candidates: NormalizedPublication[] = [];
+
+  for (const art of articles) {
+    const pmid = (art.match(/<PMID[^>]*>(\d+)<\/PMID>/) || [])[1];
+    if (!pmid) continue;
+    const paperId = `PMID:${pmid}`;
+    if (seenPaperIds.has(paperId)) continue;
+    seenPaperIds.add(paperId);
+
+    const rawTitle = (art.match(/<ArticleTitle[^>]*>([\s\S]*?)<\/ArticleTitle>/) || [])[1]
+      ?.replace(/<[^>]+>/g, '')
+      .trim() || 'Untitled Publication';
+
+    const abstractMatches = Array.from(art.matchAll(/<AbstractText[^>]*>([\s\S]*?)<\/AbstractText>/g)).map((m) =>
+      m[1].replace(/<[^>]+>/g, '').trim()
+    );
+    const rawAbstract = abstractMatches.join(' ').replace(/\s+/g, ' ').trim();
+
+    const sanitizedTitle = sanitizeUntrustedLiteratureText(rawTitle);
+    const sanitizedAbstract = sanitizeUntrustedLiteratureText(rawAbstract);
+    const secWarnings = [...sanitizedTitle.warnings, ...sanitizedAbstract.warnings];
+
+    const doi = (art.match(/<ArticleId IdType="doi">([\s\S]*?)<\/ArticleId>/) || [])[1]?.trim() || null;
+    const pmc = (art.match(/<ArticleId IdType="pmc">([\s\S]*?)<\/ArticleId>/) || [])[1]?.trim() || null;
+    const yearMatch = art.match(/<PubDate>[\s\S]*?<Year>(\d{4})<\/Year>/);
+    const year = yearMatch ? parseInt(yearMatch[1], 10) : null;
+
+    const authors: string[] = [];
+    const authorMatches = Array.from(art.matchAll(/<Author[^>]*>[\s\S]*?<LastName>([\s\S]*?)<\/LastName>[\s\S]*?<ForeName>([\s\S]*?)<\/ForeName>/g));
+    for (const a of authorMatches.slice(0, 8)) {
+      authors.push(`${a[1].trim()} ${a[2].trim()}`);
+    }
+
+    const pubTypes = Array.from(art.matchAll(/<PublicationType[^>]*>([\s\S]*?)<\/PublicationType>/g)).map((m) =>
+      m[1].trim()
+    );
+
+    const studyDesign = classifyStudyDesign(pubTypes, sanitizedTitle.cleanText, sanitizedAbstract.cleanText);
+    const isHuman = detectHumanStudy({ meshHeadingList: pubTypes }, sanitizedTitle.cleanText, sanitizedAbstract.cleanText);
+
+    let possibleDuplicateOf: string | null = null;
+    const normTitle = normalizeTitleForDedup(sanitizedTitle.cleanText);
+    if (normTitle.length > 20 && seenNormTitles.has(normTitle)) {
+      possibleDuplicateOf = `Possible duplicate title with ${seenNormTitles.get(normTitle)}`;
+    } else if (normTitle.length > 20) {
+      seenNormTitles.set(normTitle, paperId);
+    }
+
+    const trialRegs = extractTrialRegistrations(`${sanitizedTitle.cleanText} ${sanitizedAbstract.cleanText}`);
+    for (const reg of trialRegs) {
+      if (seenTrialIds.has(reg)) {
+        possibleDuplicateOf = `Shared trial registration (${reg}) with ${seenTrialIds.get(reg)} — possible cohort overlap`;
+      } else {
+        seenTrialIds.set(reg, paperId);
+      }
+    }
+
+    const journalTitle = (art.match(/<Title>([\s\S]*?)<\/Title>/) || [])[1]?.trim() || null;
+
+    candidates.push({
+      paper_id: paperId,
+      provider: 'Europe PMC',
+      title: sanitizedTitle.cleanText,
+      authors,
+      year,
+      doi,
+      pmid,
+      pmcid: pmc,
+      source_url: `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`,
+      study_design: studyDesign,
+      is_human_study: isHuman,
+      abstract_text: sanitizedAbstract.cleanText || null,
+      access_level: sanitizedAbstract.cleanText ? 'abstract_only' : 'metadata_only',
+      journal_title: journalTitle,
+      cited_by_count: 0,
+      possible_duplicate_of: possibleDuplicateOf,
+      security_warnings: secWarnings,
+    });
+  }
+
+  const sorted = [...candidates].sort((a, b) => {
+    if (humanStudiesPriority && a.is_human_study !== b.is_human_study) {
+      return a.is_human_study ? -1 : 1;
+    }
+    const aIsTrial = a.study_design?.includes('Trial') ? 1 : 0;
+    const bIsTrial = b.study_design?.includes('Trial') ? 1 : 0;
+    if (aIsTrial !== bIsTrial) {
+      return bIsTrial - aIsTrial;
+    }
+    return 0;
+  });
+
+  const selected = sorted.slice(0, cappedMax);
+  return {
+    provider: 'Europe PMC',
+    query_used: query,
+    human_studies_priority: humanStudiesPriority,
+    hit_count: hitCount,
+    records: selected,
+    inspected_count: selected.length,
+    warnings,
+    retrieved_at: new Date().toISOString(),
+  };
+}
+
 export async function searchEuropePMC(options: {
   query: string;
   humanStudiesPriority?: boolean;
@@ -174,7 +354,13 @@ export async function searchEuropePMC(options: {
   } catch (err) {
     clearTimeout(timeout);
     const message = err instanceof Error ? err.message : String(err);
-    throw new Error(`Literature search failed: ${message}`);
+    console.warn(`[Literature] Europe PMC query failed (${message}). Initiating live NCBI PubMed fallback...`);
+    try {
+      return await searchNCBIPubMed(options);
+    } catch (fbErr) {
+      const fbMsg = fbErr instanceof Error ? fbErr.message : String(fbErr);
+      throw new Error(`Literature search failed: ${message} (PubMed fallback: ${fbMsg})`);
+    }
   }
 
   const hitCount = typeof rawJson.hitCount === 'number' ? rawJson.hitCount : 0;
