@@ -87,7 +87,8 @@ function detectHumanStudy(rawItem: Record<string, unknown>, title: string, abstr
   const hasAnimal = animalOnlySignals.some((s) => text.includes(s));
   if (hasHuman) return true;
   if (hasAnimal && !hasHuman) return false;
-  return true;
+  // No signal either way: do not label as human evidence by default.
+  return false;
 }
 
 function buildCanonicalUrl(pmid: string | null, pmcid: string | null, doi: string | null, id: string, source: string): string {
