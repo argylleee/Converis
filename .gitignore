@@ -22,3 +22,8 @@ build/
 09_DEMO/
 12_REMOTION_DEMO/
 scratch/
+
+# Local Remotion skill (local only - not tracked)
+.agents/skills/remotion/
+.agents/skills/remotion-motion-graphics/
+
