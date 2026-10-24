@@ -116,6 +116,10 @@ Per Buildathon Rule 5 (*"Credit everything: Each contributor, reused code, datas
    - **Studies:** Study unit breakdown (human vs non-human, trials, verified passages), filterable study ledger, and slide-over study inspection drawer with verbatim passages and provenance.
    - **Gaps & Conflicts:** Claim-type unit bars, unresolved mechanism gaps, side-by-side conflicting study comparisons, and concrete evidence-upgrade proposals.
    - **Omega Memory:** Proportionally scaled tool-execution timeline with expandable raw JSON I/O, live ChromaDB recall (`!(query-memory ...)`), and live Europe PMC hit-count probe.
+   - **Voice Input Dictation:** Hands-free speech-to-text question entry via the native Web Speech API (`webkitSpeechRecognition` / `SpeechRecognition`) with visual audio-recording pulse indicator.
+   - **Granular 1–10 Studies Stepper & Range Slider:** Interactive paper count selection (1 to 10 studies) with live numeric stepper (`–` / `+`), continuous slider, and quick preset buttons (`3`, `5`, `8`, `10`).
+   - **Session Lifecycle & Cascading Deletion:** One-click audit deletion on the investigation page and popover menu (`⋮`) on sidebar navigation items, with cascading removal of forked sub-threads and live state synchronization.
+   - **Editorial Colophon & Regulatory Shield:** Structured regulatory disclaimer shield with non-clinical-advice notices and provenance metadata chips (Track 01 Rejuve.bio, SingularityNET Omega v0.1.20, Europe PMC, Aldrei Santua / Clarteon).
    - **Export:** Full investigation evidence export in JSON and CSV formats.
 
 5. **Security & Prompt Injection Protection:**
@@ -221,7 +225,7 @@ pnpm exec tsx scripts/test-live-omega.ts
 ## 8. Known Limitations
 
 - **Abstract-Only Default Access:** Europe PMC returns metadata and abstracts for most indexed publications. Unless full text is explicitly retrieved and verified, Converis labels records as `abstract_only` ("Abstract-only assessment") and never implies full-text review.
-- **10-Paper Inspection Cap:** Each investigation inspects at most 10 prioritized studies (configurable 5, 6, 8, or 10) to preserve claim-level citation verification and prevent synthesis dilution. Search results are not a comprehensive systematic review.
+- **10-Paper Inspection Cap:** Each investigation inspects at most 10 prioritized studies (granularly configurable from 1 to 10 studies with live slider, stepper, and quick presets for 3, 5, 8, or 10) to preserve claim-level citation verification and prevent synthesis dilution. Search results are not a comprehensive systematic review.
 - **Docker Dependency for Live Omega Memory:** Live PeTTa/MeTTa execution and ChromaDB vector recall require the `singularitynet/omega:v0.1.20` container to be running. If Docker is stopped, the UI status indicator reports `Omega offline` and fails closed on live memory writes.
 - **Provider Model Availability & Rate Limits:** OpenAI-compatible providers (such as Groq free tier) may rate-limit requests or restrict access to specific models; the server automatically falls back across configured model candidates (`llama-3.3-70b-versatile` → `llama-3.1-8b-instant` → `openai/gpt-oss-120b` → `qwen/qwen3-32b`) when a `404` or `429` occurs.
 

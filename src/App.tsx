@@ -100,6 +100,25 @@ const Arrow = () => (
   </Icon>
 );
 
+const TrashIcon: React.FC<{ className?: string }> = ({ className = 'icon' }) => (
+  <svg
+    className={className}
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.35"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M2.5 4.2h11" />
+    <path d="M6.2 4.2V2.8a1 1 0 0 1 1-1h1.6a1 1 0 0 1 1 1v1.4" />
+    <path d="M3.9 4.2l.75 9a1.5 1.5 0 0 0 1.5 1.35h3.7a1.5 1.5 0 0 0 1.5-1.35l.75-9" />
+    <path d="M6.6 7.2v4.6" />
+    <path d="M9.4 7.2v4.6" />
+  </svg>
+);
+
 const StatusPill: React.FC<{ status: string }> = ({ status }) => {
   const m = linkStatus(status);
   return <span className={`pill ${m.tone}`}>{m.label}</span>;
@@ -546,7 +565,8 @@ export const App: React.FC = () => {
                               handleDeleteSession(s.investigation_id, e);
                             }}
                           >
-                            Delete audit
+                            <TrashIcon className="icon action-icon" />
+                            <span>Delete audit</span>
                           </button>
                         </div>
                       </details>
@@ -597,7 +617,8 @@ export const App: React.FC = () => {
                                         handleDeleteSession(f.investigation_id, e);
                                       }}
                                     >
-                                      Delete thread
+                                      <TrashIcon className="icon action-icon" />
+                                      <span>Delete thread</span>
                                     </button>
                                   </div>
                                 </details>
@@ -654,6 +675,13 @@ export const App: React.FC = () => {
               </button>
             ))}
           </div>
+          </div>
+          <div className="side-foot-meta">
+            <span className="side-foot-tag">Converis</span>
+            <span className="side-foot-sep">/</span>
+            <span>Clarteon</span>
+            <span className="side-foot-sep">·</span>
+            <span className="side-foot-track">Track 01</span>
           </div>
         </div>
       </aside>
@@ -876,13 +904,7 @@ export const App: React.FC = () => {
                   onClick={() => handleDeleteSession(investigation.investigation_id)}
                   title="Delete this audit session"
                 >
-                  <Icon>
-                    <path
-                      d="M3 4.5h10M6 4.5V3a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5M5.5 6.5v6M8 6.5v6M10.5 6.5v6M4 4.5l.7 9a1.5 1.5 0 0 0 1.5 1.5h3.6a1.5 1.5 0 0 0 1.5-1.5l.7-9"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </Icon>
+                  <TrashIcon />
                   Delete
                 </button>
                 <button
@@ -1550,9 +1572,38 @@ export const App: React.FC = () => {
           </>
         )}
 
-        <footer className="sheet-foot">
-          <span>{investigation?.disclaimer || 'Research support only; not medical advice.'}</span>
-          <span>Converis by Clarteon · Rejuve.bio track · SingularityNET Omega</span>
+        <footer className="sheet-foot" role="contentinfo">
+          <div className="sheet-foot-main">
+            <div className="foot-shield">
+              <svg className="icon foot-shield-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M8 2.2 3.2 4.3v4.2c0 3.3 2.1 6.3 4.8 7 2.7-.7 4.8-3.7 4.8-7V4.3L8 2.2Z" />
+                <path d="M8 6v3.2M8 11.2h.01" />
+              </svg>
+              <div className="foot-shield-text">
+                <strong className="foot-shield-title">Scientific Audit &amp; Research Decision Support</strong>
+                <p className="foot-shield-desc">
+                  {investigation?.disclaimer ||
+                    'Converis audits mechanism plausibility from peer-reviewed literature. It is not clinical advice, diagnosis, or efficacy proof, and does not replace medical consultation.'}
+                </p>
+              </div>
+            </div>
+            <div className="foot-provenance">
+              <span className="foot-pill">
+                <span className="foot-dot verdigris" />
+                <span>Track 01: Longevity &amp; Discovery</span>
+              </span>
+              <span className="foot-pill">
+                <span className="foot-dot ochre" />
+                <span>SingularityNET Omega v0.1.20</span>
+              </span>
+              <span className="foot-pill">
+                <span>Europe PMC Open Access</span>
+              </span>
+              <span className="foot-pill author">
+                <span>Team Clarteon · Aldrei Santua</span>
+              </span>
+            </div>
+          </div>
         </footer>
       </main>
 
