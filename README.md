@@ -1,7 +1,10 @@
 # Converis — Mechanism Gap Auditor
 
-> **AI Omega Agent Dev Buildathon — Track 01: Biomedical Literature Research Assistant (Rejuve.bio)**  
-> Built by **Clarteon** · Powered by **SingularityNET Omega** (`singularitynet/omega:v0.1.20`) with native MeTTa / PeTTa orchestration and persistent ChromaDB memory.
+> **AI Omega Agent Dev Buildathon — Submission Package**  
+> **Track:** Track 01 — Rejuve.bio: Biomedical Research Assistance  
+> **Entry Type:** New Build (Created October 23–24, 2026)  
+> **Team:** Clarteon  
+> **Powered by:** SingularityNET Omega (`singularitynet/omega:v0.1.20`) with native MeTTa / PeTTa orchestration and persistent ChromaDB memory.
 
 ---
 
@@ -9,12 +12,30 @@
 
 **Converis** is an evidence-first biomedical research workbench built for researchers, translational scientists, and clinicians. Its flagship capability is the **Mechanism Gap Auditor**:
 
-- **The Problem:** In biomedical literature, a therapeutic intervention often shows an empirical clinical outcome (e.g. improved insulin sensitivity), while the accompanying text asserts a specific molecular pathway (e.g. IRS-1/Akt phosphorylation) that was *never directly measured or validated in that study*.
-- **The Solution:** Converis inspects up to 10 prioritized human studies, extracts directly measured outcomes, and audits each link in the hypothesized mechanism chain with SingularityNET Omega Subjective Truth Values `(stv f c)` in MeTTa. When an outcome is observed but the pathway remains unmeasured, Converis explicitly classifies the link as `not_assessed` or `hypothesized`, labels missing molecular assays, and preserves scientific uncertainty.
+- **The Problem (Track 01):** In biomedical literature, a therapeutic intervention often shows an empirical clinical outcome (e.g. improved insulin sensitivity), while the accompanying text asserts a specific molecular pathway (e.g. IRS-1/Akt phosphorylation) that was *never directly measured or validated in that study*. Researchers are forced to manually comb through papers to identify which steps in a proposed mechanism are genuinely measured versus hypothesized.
+- **The Solution:** Converis inspects up to 10 prioritized human studies, extracts directly measured outcomes, and audits each link in the hypothesized mechanism chain using SingularityNET Omega Subjective Truth Values `(stv f c)` in MeTTa. When an outcome is observed but the pathway remains unmeasured, Converis explicitly classifies the link as `not_assessed` or `hypothesized`, labels missing molecular assays, and preserves scientific uncertainty.
 
 ---
 
-## 2. Key Architectural & UI Features
+## 2. Submission Disclosures & Credits
+
+Per Buildathon Rule 5 (*"Credit everything: Each contributor, reused code, datasets and AI assistance"*) and Section 4 (*"Evidence and disclosures: test results, data sources, AI tools used, known limitations"*):
+
+- **Contributors:** Team Clarteon.
+- **AI Development Tools:**
+  - **Google Antigravity & Devin (Claude 3.5 Sonnet / Opus):** Full-stack TypeScript/React engineering, UI/UX polish (2-font system, custom SVG evidence map, theme-aware text highlight, session thread forking), and automated test suites.
+  - **ChatGPT:** System prompt design, initial domain planning, project skills definition, and architectural integrity rules.
+- **Data Sources:** Europe PMC REST API (`https://www.ebi.ac.uk/europepmc/webservices/rest/search`). Public literature, abstracts, and open-access metadata only. No personal health information (PHI) or private records are ever ingested.
+- **Component Mocking Status:** **Zero mocked components.** All subsystems are fully functional:
+  - Omega agent runs in the official Docker container `singularitynet/omega:v0.1.20`.
+  - Long-term memory persists in native ChromaDB (`/PeTTa/repos/Omega/memory/chroma_db`) and MeTTa episodic logs (`history.metta`).
+  - Literature queries execute live against Europe PMC.
+  - Quotation verification runs deterministic substring matching against retrieved source text.
+- **Verification Evidence:** **29 / 29 automated tests pass** (`tests/acceptance.test.ts` and `tests/ui-evidence.test.ts`).
+
+---
+
+## 3. Key Architectural & UI Features
 
 1. **Native SingularityNET Omega Runtime:**
    - Executes inside the official Docker image `singularitynet/omega:v0.1.20`.
@@ -23,7 +44,7 @@
    - Cross-session memory recall & thread forking: Queries previously audited gaps in fresh follow-up sessions and nests continued threads directly below their parent main session.
 
 2. **Europe PMC Literature Retrieval Tool:**
-   - Real-time search against Europe PMC REST API (`https://www.ebi.ac.uk/europepmc/webservices/rest/search`).
+   - Real-time search against Europe PMC REST API.
    - Automated study design classification (RCT, Clinical Trial, Cohort Study, Preclinical).
    - Strict prioritization of human clinical studies over animal/in vitro models.
    - Max 10 papers per investigation (R9) to prevent information overload and hallucination.
@@ -48,7 +69,7 @@
 
 ---
 
-## 3. Quick Start
+## 4. Quick Start
 
 ### Prerequisites
 - Node.js >= 20
@@ -100,7 +121,7 @@
 
 ---
 
-## 4. Testing & Verification
+## 5. Testing & Verification
 
 Converis includes 29 automated tests (23 acceptance tests covering AT-01 through AT-19 in `tests/acceptance.test.ts` + 6 UI evidence & session-grouping tests in `tests/ui-evidence.test.ts`):
 
@@ -117,7 +138,7 @@ pnpm exec tsx scripts/test-live-omega.ts
 
 ---
 
-## 5. Known Limitations
+## 6. Known Limitations
 
 - **Abstract-Only Default Access:** Europe PMC returns metadata and abstracts for most indexed publications. Unless full text is explicitly retrieved and verified, Converis labels records as `abstract_only` ("Abstract-only assessment") and never implies full-text review.
 - **10-Paper Inspection Cap:** Each investigation inspects at most 10 prioritized studies (configurable 5, 6, 8, or 10) to preserve claim-level citation verification and prevent synthesis dilution. Search results are not a comprehensive systematic review.
@@ -126,10 +147,11 @@ pnpm exec tsx scripts/test-live-omega.ts
 
 ---
 
-## 6. Seed Demonstration Queries
+## 7. Seed Demonstration Queries (for 3-Minute Demo)
 
 1. **Time-Restricted Eating & Insulin Signaling:**
    > *"In adults, what do human studies report about time-restricted eating and insulin sensitivity, and do the inspected studies directly test the proposed insulin-signaling mechanism?"*
+   - Shows human RCT findings on glycemic markers while identifying that muscle biopsies (IRS-1/Akt phosphorylation) were unmeasured in the trials.
 2. **Metformin & Muscle AMPK Activation:**
    > *"In older adults, do human skeletal muscle biopsy studies directly measure AMPK phosphorylation after metformin treatment alongside insulin sensitivity?"*
 3. **Nicotinamide Mononucleotide (NMN) & Mitochondrial NAD+:**
@@ -139,6 +161,6 @@ pnpm exec tsx scripts/test-live-omega.ts
 
 ---
 
-## 7. Disclaimer
+## 8. Disclaimer
 
 Converis supports biomedical literature research and evidence exploration. It is **not** medical advice, diagnosis, or clinical guidance, and does not establish treatment efficacy. Results depend on the literature retrieved and may omit relevant papers. Always verify claims against primary peer-reviewed publications.
