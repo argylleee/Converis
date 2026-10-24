@@ -63,7 +63,7 @@ app.get('/api/status', async (_req, res) => {
       omega: status,
       disclaimer: SAFETY_DISCLAIMER,
       recent_investigations: Array.from(investigationsStore.values())
-        .slice(-10)
+        .slice(-20)
         .reverse()
         .map((inv) => ({
           investigation_id: inv.investigation_id,
@@ -72,7 +72,10 @@ app.get('/api/status', async (_req, res) => {
           papers_inspected: inv.scope.papers_inspected,
           unresolved_gaps_count: inv.unresolved_gaps.length,
           saved_to_omega: inv.memory_status.saved_to_omega,
-          created_at: inv.created_at,
+          created_at: inv.scope.search_timestamp || inv.created_at,
+          is_followup_session: Boolean(inv.is_followup_session),
+          parent_investigation_id: inv.reused_memory?.prior_investigation_id ?? null,
+          pathway: inv.scope.pathway ?? null,
         })),
     });
   } catch (err) {
@@ -168,6 +171,10 @@ app.post('/api/investigate', async (req, res) => {
   const maxPapers = Math.min(Math.max(1, Number(req.body?.max_papers || 8)), 10);
   const sessionId = String(req.body?.session_id || `sess_${crypto.randomUUID().slice(0, 8)}`);
   const continuePreviousSession = Boolean(req.body?.continue_previous_session);
+  const parentInvestigationId =
+    typeof req.body?.parent_investigation_id === 'string' && req.body.parent_investigation_id.trim()
+      ? req.body.parent_investigation_id.trim()
+      : null;
 
   try {
     await omegaAdapter.ensureContainerRunning(PORT);
@@ -179,6 +186,14 @@ app.post('/api/investigate', async (req, res) => {
       continuePreviousSession,
       omegaAdapter,
     });
+
+    if (continuePreviousSession && parentInvestigationId && result.reused_memory) {
+      result.reused_memory.prior_investigation_id = parentInvestigationId;
+      const parentInv = investigationsStore.get(parentInvestigationId);
+      if (parentInv && !result.reused_memory.prior_question) {
+        result.reused_memory.prior_question = parentInv.question;
+      }
+    }
 
     investigationsStore.set(result.investigation_id, result);
     latestInvestigationId = result.investigation_id;

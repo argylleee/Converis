@@ -10,10 +10,13 @@ import {
   claimLabel,
   findPaper,
   formatDate,
+  formatShortDate,
+  groupSessions,
   isVerified,
   layoutEvidenceMap,
   linkStatus,
   plainText,
+  type SessionSummaryItem,
 } from './evidence';
 
 const SEED_QUESTIONS = [
@@ -46,14 +49,7 @@ const SEED_QUESTIONS = [
 type View = 'overview' | 'studies' | 'gaps' | 'omega';
 type LedgerFilter = 'all' | 'human' | 'trial' | 'verified';
 
-interface StoredSessionSummary {
-  investigation_id: string;
-  created_at: string;
-  question: string;
-  papers_inspected: number;
-  unresolved_gaps_count: number;
-  saved_to_omega: boolean;
-}
+type StoredSessionSummary = SessionSummaryItem;
 
 interface OmegaRecalledMemory {
   investigation_id: string;
@@ -214,6 +210,10 @@ export const App: React.FC = () => {
   const handleRun = async (isFollowUpSession = false, customQuestion?: string) => {
     const qToRun = (customQuestion ?? question).trim();
     if (!qToRun) return;
+    const parentId =
+      isFollowUpSession && investigation
+        ? investigation.reused_memory?.prior_investigation_id || investigation.investigation_id
+        : undefined;
     setLoading(true);
     setError(null);
     setSelectedPaper(null);
@@ -226,6 +226,7 @@ export const App: React.FC = () => {
           human_studies_prioritized: humanOnly,
           max_papers: maxPapers,
           continue_previous_session: isFollowUpSession,
+          parent_investigation_id: parentId,
         }),
       });
       const data = await res.json();
@@ -325,6 +326,7 @@ export const App: React.FC = () => {
 
   const mapLayout = useMemo(() => (investigation ? layoutEvidenceMap(investigation) : null), [investigation]);
   const claims = useMemo(() => (investigation ? claimBreakdown(investigation.papers) : null), [investigation]);
+  const sessionGroups = useMemo(() => groupSessions(sessions), [sessions]);
 
   const filteredPapers = investigation
     ? investigation.papers.filter((p) => {
@@ -356,7 +358,10 @@ export const App: React.FC = () => {
       <header className="mobile-bar">
         <div className="brand">
           <ConverisEmblem size={26} />
-          <span className="brand-name">Converis</span>
+          <div className="brand-title-row">
+            <span className="brand-name">Converis</span>
+            <span className="brand-by">by Clarteon</span>
+          </div>
         </div>
         <button
           type="button"
@@ -374,7 +379,10 @@ export const App: React.FC = () => {
         <div className="brand">
           <ConverisEmblem />
           <div className="brand-titles">
-            <span className="brand-name">Converis</span>
+            <div className="brand-title-row">
+              <span className="brand-name">Converis</span>
+              <span className="brand-by">by Clarteon</span>
+            </div>
             <span className="brand-sub">Mechanism gap auditor</span>
           </div>
         </div>
@@ -414,14 +422,15 @@ export const App: React.FC = () => {
 
         <div className="side-section">
           <h2 className="side-label">Recent audits</h2>
-          {sessions.length === 0 ? (
+          {sessionGroups.length === 0 ? (
             <p className="side-empty">Saved audits appear here after your first run.</p>
           ) : (
             <ul className="session-list">
-              {sessions.slice(0, 6).map((s) => {
+              {sessionGroups.slice(0, 6).map(({ root: s, forks }) => {
                 const active = !showCompose && investigation?.investigation_id === s.investigation_id;
+                const stamp = formatShortDate(s.created_at);
                 return (
-                  <li key={s.investigation_id}>
+                  <li key={s.investigation_id} className="session-group">
                     <button
                       type="button"
                       className={`session ${active ? 'active' : ''}`}
@@ -429,12 +438,50 @@ export const App: React.FC = () => {
                       onClick={() => handleSelectSession(s.investigation_id)}
                     >
                       <span className="session-q">{s.question}</span>
-                      <span className="session-meta num">
-                        {s.papers_inspected} {s.papers_inspected === 1 ? 'study' : 'studies'} ·{' '}
-                        {s.unresolved_gaps_count} {s.unresolved_gaps_count === 1 ? 'gap' : 'gaps'}
-                        {s.saved_to_omega ? ' · saved' : ''}
+                      <span className="session-quick num">
+                        <span className="session-stats">
+                          {s.saved_to_omega && <span className="saved-dot" title="Saved to Omega memory" />}
+                          <span>
+                            {s.papers_inspected} {s.papers_inspected === 1 ? 'study' : 'studies'} · {s.unresolved_gaps_count}{' '}
+                            {s.unresolved_gaps_count === 1 ? 'gap' : 'gaps'}
+                          </span>
+                        </span>
+                        {stamp && <span className="session-time">{stamp}</span>}
                       </span>
                     </button>
+                    {forks.length > 0 && (
+                      <ul className="session-forks" aria-label="Continued threads">
+                        {forks.map((f, idx) => {
+                          const forkActive = !showCompose && investigation?.investigation_id === f.investigation_id;
+                          const forkStamp = formatShortDate(f.created_at);
+                          const sameQ = f.question.trim() === s.question.trim();
+                          return (
+                            <li key={f.investigation_id}>
+                              <button
+                                type="button"
+                                className={`session-fork ${forkActive ? 'active' : ''}`}
+                                aria-current={forkActive ? 'true' : undefined}
+                                onClick={() => handleSelectSession(f.investigation_id)}
+                              >
+                                <span className="fork-title">
+                                  {sameQ ? `Continued thread #${idx + 1}` : f.question}
+                                </span>
+                                <span className="fork-quick num">
+                                  <span className="session-stats">
+                                    {f.saved_to_omega && <span className="saved-dot" title="Saved to Omega memory" />}
+                                    <span>
+                                      {f.papers_inspected} {f.papers_inspected === 1 ? 'study' : 'studies'} ·{' '}
+                                      {f.unresolved_gaps_count} {f.unresolved_gaps_count === 1 ? 'gap' : 'gaps'}
+                                    </span>
+                                  </span>
+                                  {forkStamp && <span className="session-time">{forkStamp}</span>}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                   </li>
                 );
               })}
@@ -483,10 +530,6 @@ export const App: React.FC = () => {
             ))}
           </div>
           </div>
-          <p className="team">
-            <span className="team-label">Built by</span>
-            <span className="team-name">Clarteon</span>
-          </p>
         </div>
       </aside>
       {mobileMenuOpen && <div className="scrim" onClick={() => setMobileMenuOpen(false)} />}
@@ -636,11 +679,22 @@ export const App: React.FC = () => {
           <>
             <header className="page-head">
               <div className="page-head-top">
-                <p className="audit-meta num">
-                  Audit {investigation.investigation_id}
-                  {formatDate(investigation.scope.search_timestamp || investigation.created_at) &&
-                    ` · searched ${formatDate(investigation.scope.search_timestamp || investigation.created_at)}`}
-                </p>
+                <div className="audit-meta num">
+                  <span className="meta-id">Audit {investigation.investigation_id}</span>
+                  {investigation.is_followup_session && (
+                    <span className="meta-chip">
+                      Continued thread
+                      {investigation.reused_memory?.prior_investigation_id
+                        ? ` · from ${investigation.reused_memory.prior_investigation_id}`
+                        : ''}
+                    </span>
+                  )}
+                  {formatDate(investigation.scope.search_timestamp || investigation.created_at) && (
+                    <span className="meta-time">
+                      Searched {formatDate(investigation.scope.search_timestamp || investigation.created_at)}
+                    </span>
+                  )}
+                </div>
               <div className="page-actions">
                 <button type="button" className="btn ghost" onClick={startCompose}>
                   Revise question
@@ -669,37 +723,39 @@ export const App: React.FC = () => {
               </div>
               </div>
               <h1 className="question-title">{investigation.question}</h1>
-              <dl className="scope" aria-label="Normalized search scope">
-                {(
-                  [
-                    ['Population', investigation.scope.population],
-                    ['Intervention', investigation.scope.intervention],
-                    ['Comparator', investigation.scope.comparator],
-                    ['Pathway', investigation.scope.pathway],
-                    ['Outcome', investigation.scope.outcome],
-                    ['Timeframe', investigation.scope.timeframe],
-                  ] as const
-                ).map(([k, v]) => (
-                  <div key={k}>
-                    <dt>{k}</dt>
-                    <dd className={v ? '' : 'dash'}>{v ?? 'Not specified'}</dd>
-                  </div>
-                ))}
-              </dl>
-              <details className="query-details">
-                <summary>
-                  Searched {investigation.scope.search_sources.join(', ') || 'source not recorded'} ·{' '}
-                  {investigation.scope.papers_inspected} inspected
-                  {investigation.scope.records_found != null &&
-                    ` of ${investigation.scope.records_found.toLocaleString()} records`}{' '}
-                  · human studies {investigation.scope.human_studies_prioritized ? 'prioritized' : 'not prioritized'} ·
-                  show query
-                </summary>
-                {investigation.scope.search_queries.map((q, i) => (
-                  <code key={i}>{q}</code>
-                ))}
-                <p className="hint">Search results are not comprehensive evidence; coverage is limited to these records.</p>
-              </details>
+              <div className="scope-ledger">
+                <dl className="scope" aria-label="Normalized search scope">
+                  {(
+                    [
+                      ['Population', investigation.scope.population],
+                      ['Intervention', investigation.scope.intervention],
+                      ['Comparator', investigation.scope.comparator],
+                      ['Pathway', investigation.scope.pathway],
+                      ['Outcome', investigation.scope.outcome],
+                      ['Timeframe', investigation.scope.timeframe],
+                    ] as const
+                  ).map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd className={v ? '' : 'dash'}>{v ?? 'Not specified'}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <details className="query-details">
+                  <summary>
+                    Searched {investigation.scope.search_sources.join(', ') || 'source not recorded'} ·{' '}
+                    {investigation.scope.papers_inspected} inspected
+                    {investigation.scope.records_found != null &&
+                      ` of ${investigation.scope.records_found.toLocaleString()} records`}{' '}
+                    · human studies {investigation.scope.human_studies_prioritized ? 'prioritized' : 'not prioritized'} ·
+                    show query
+                  </summary>
+                  {investigation.scope.search_queries.map((q, i) => (
+                    <code key={i}>{q}</code>
+                  ))}
+                  <p className="hint">Search results are not comprehensive evidence; coverage is limited to these records.</p>
+                </details>
+              </div>
             </header>
 
             {loading && (

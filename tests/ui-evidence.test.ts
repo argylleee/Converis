@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { layoutEvidenceMap, claimBreakdown, traceSpans, plainText } from '../src/evidence';
+import { layoutEvidenceMap, claimBreakdown, traceSpans, plainText, groupSessions } from '../src/evidence';
 import type { MechanismLink, PaperEvidence, TraceEvent } from '../src/types';
 
 const paper = (id: string, claims: [string, string][] = []): PaperEvidence => ({
@@ -62,5 +62,45 @@ describe('trace spans', () => {
     const t = traceSpans([ev('2026-01-01T00:00:00Z', '2026-01-01T00:00:02Z'), ev('2026-01-01T00:00:02Z', null)]);
     expect(t.spans.map((s) => [s.startMs, s.durationMs])).toEqual([[0, 2000], [2000, null]]);
     expect(t.totalMs).toBe(2000);
+  });
+});
+
+describe('groupSessions', () => {
+  it('nests follow-up threads under their main root session in chronological order', () => {
+    const grouped = groupSessions([
+      {
+        investigation_id: 'inv_fork_2',
+        created_at: '2026-03-19T03:05:00Z',
+        question: 'Follow-up 2',
+        papers_inspected: 6,
+        unresolved_gaps_count: 1,
+        saved_to_omega: true,
+        is_followup_session: true,
+        parent_investigation_id: 'inv_fork_1',
+      },
+      {
+        investigation_id: 'inv_fork_1',
+        created_at: '2026-03-19T03:00:00Z',
+        question: 'Follow-up 1',
+        papers_inspected: 6,
+        unresolved_gaps_count: 2,
+        saved_to_omega: true,
+        is_followup_session: true,
+        parent_investigation_id: 'inv_main',
+      },
+      {
+        investigation_id: 'inv_main',
+        created_at: '2026-03-19T02:30:00Z',
+        question: 'Main session',
+        papers_inspected: 6,
+        unresolved_gaps_count: 2,
+        saved_to_omega: true,
+        is_followup_session: false,
+        parent_investigation_id: null,
+      },
+    ]);
+    expect(grouped).toHaveLength(1);
+    expect(grouped[0].root.investigation_id).toBe('inv_main');
+    expect(grouped[0].forks.map((f) => f.investigation_id)).toEqual(['inv_fork_1', 'inv_fork_2']);
   });
 });

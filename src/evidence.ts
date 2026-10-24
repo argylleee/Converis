@@ -152,3 +152,79 @@ export const formatDate = (iso: string | null | undefined) => {
     ? null
     : d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
+
+export const formatShortDate = (iso: string | null | undefined) => {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? null
+    : d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+};
+
+export interface SessionSummaryItem {
+  investigation_id: string;
+  created_at: string;
+  question: string;
+  pathway?: string | null;
+  papers_inspected: number;
+  unresolved_gaps_count: number;
+  saved_to_omega: boolean;
+  is_followup_session?: boolean;
+  parent_investigation_id?: string | null;
+}
+
+export interface SessionGroup {
+  root: SessionSummaryItem;
+  forks: SessionSummaryItem[];
+}
+
+/** Groups flat stored sessions into main root sessions with their follow-up forks nested chronologically below. */
+export function groupSessions(sessions: SessionSummaryItem[]): SessionGroup[] {
+  const byId = new Map(sessions.map((s) => [s.investigation_id, s]));
+  const resolveRootId = (s: SessionSummaryItem): string | null => {
+    if (!s.is_followup_session || !s.parent_investigation_id) return null;
+    let curId: string | null = s.parent_investigation_id;
+    const seen = new Set<string>([s.investigation_id]);
+    let resolved: string | null = null;
+    while (curId && !seen.has(curId)) {
+      seen.add(curId);
+      const parent = byId.get(curId);
+      if (!parent) break;
+      resolved = parent.investigation_id;
+      if (!parent.is_followup_session || !parent.parent_investigation_id) break;
+      curId = parent.parent_investigation_id;
+    }
+    return resolved;
+  };
+
+  const groups = new Map<string, SessionGroup>();
+  const roots: SessionGroup[] = [];
+
+  for (const s of sessions) {
+    if (!resolveRootId(s)) {
+      const g: SessionGroup = { root: s, forks: [] };
+      groups.set(s.investigation_id, g);
+      roots.push(g);
+    }
+  }
+
+  for (const s of sessions) {
+    const rootId = resolveRootId(s);
+    if (rootId) {
+      const g = groups.get(rootId);
+      if (g) g.forks.push(s);
+    }
+  }
+
+  for (const g of roots) {
+    g.forks.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  }
+
+  const latestActivity = (g: SessionGroup) => {
+    const times = [g.root, ...g.forks].map((x) => Date.parse(x.created_at)).filter(Number.isFinite);
+    return times.length ? Math.max(...times) : 0;
+  };
+  roots.sort((a, b) => latestActivity(b) - latestActivity(a));
+
+  return roots;
+}
