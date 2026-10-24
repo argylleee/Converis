@@ -724,6 +724,10 @@ export const App: React.FC = () => {
 
         {showCompose && (
           <section className="compose view-enter" aria-labelledby="compose-title">
+            <div className="tagline-badge">
+              <span className="tagline-dot" />
+              <span>Proving whether molecular mechanisms were actually measured in human trials—or just assumed.</span>
+            </div>
             <h1 id="compose-title">New mechanism audit</h1>
             <p className="lede">
               Ask how an intervention is supposed to change a clinical outcome. Omega plans the search, Converis
