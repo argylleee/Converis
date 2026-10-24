@@ -3,7 +3,7 @@
 > **AI Omega Agent Dev Buildathon — Submission Package**  
 > **Track:** Track 01 — Rejuve.bio: Biomedical Research Assistance  
 > **Entry Type:** New Build (Created October 23–24, 2026)  
-> **Team:** Clarteon  
+> **Team:** Clarteon — **Aldrei Santua** (Sole Member & Builder)  
 > **Powered by:** SingularityNET Omega (`singularitynet/omega:v0.1.20`) with native MeTTa / PeTTa orchestration and persistent ChromaDB memory.
 
 ---
@@ -12,18 +12,73 @@
 
 **Converis** is an evidence-first biomedical research workbench built for researchers, translational scientists, and clinicians. Its flagship capability is the **Mechanism Gap Auditor**:
 
-- **The Problem (Track 01):** In biomedical literature, a therapeutic intervention often shows an empirical clinical outcome (e.g. improved insulin sensitivity), while the accompanying text asserts a specific molecular pathway (e.g. IRS-1/Akt phosphorylation) that was *never directly measured or validated in that study*. Researchers are forced to manually comb through papers to identify which steps in a proposed mechanism are genuinely measured versus hypothesized.
+- **The Problem (Track 01):** In biomedical literature, a therapeutic intervention often shows an empirical clinical outcome (e.g. improved insulin sensitivity), while the accompanying text asserts a specific molecular pathway (e.g. IRS-1/Akt phosphorylation) that was *never directly measured or validated in that study*. Researchers are forced to manually comb through papers to identify which steps in a proposed mechanism are genuinely measured versus hypothesized. As Rejuve.bio's brief states: *"Lower blood sugar alone does not prove which part of insulin signaling changed."*
 - **The Solution:** Converis inspects up to 10 prioritized human studies, extracts directly measured outcomes, and audits each link in the hypothesized mechanism chain using SingularityNET Omega Subjective Truth Values `(stv f c)` in MeTTa. When an outcome is observed but the pathway remains unmeasured, Converis explicitly classifies the link as `not_assessed` or `hypothesized`, labels missing molecular assays, and preserves scientific uncertainty.
 
 ---
 
-## 2. Submission Disclosures & Credits
+## 2. System Architecture
+
+The following diagram illustrates how Converis pairs a neural LLM search planner with SingularityNET Omega's symbolic MeTTa reasoning layer, persistent vector memory, and deterministic quote verification:
+
+```mermaid
+flowchart TD
+    subgraph UI ["Client Tier — Scientific Workbench (React + Vite)"]
+        A["Research Question / PICO Scope"] --> B["Evidence Map (Interactive SVG Chain)"]
+        B --> C["Mechanism Gap Auditor"]
+        C --> D["Studies Ledger & Inspection Drawer"]
+        C --> E["Gaps & Conflicts Matrix"]
+        C --> F["Omega Memory Trace & Timeline"]
+    end
+
+    subgraph API ["Backend Tier — Converis Server (Express + TypeScript)"]
+        G["/api/investigate Controller"]
+        H["PICO Normalization & Scope Filter"]
+        I["Deterministic Quote Verifier (Substring Grounding)"]
+        J["Prompt Injection Sanitizer"]
+        K["Trial Deduplication & Overlap Detector"]
+    end
+
+    subgraph OMEGA ["Neural-Symbolic Tier — SingularityNET Omega (Docker: v0.1.20)"]
+        L["PeTTa / MeTTa Runtime Engine"]
+        M["Formal NAL Logic Evaluator (lib_nal.metta)"]
+        N["Subjective Truth Values: (stv frequency confidence)"]
+        O["ChromaDB Long-Term Memory (/PeTTa/.../chroma_db)"]
+        P["Episodic Session Store (history.metta)"]
+    end
+
+    subgraph EXT ["External Services"]
+        Q["Europe PMC REST API (Public Literature)"]
+        R["LLM Neural Core (Groq / OpenAI API)"]
+    end
+
+    %% Interactions
+    A -->|POST /api/investigate| G
+    G --> H
+    H -->|Query Planning| L
+    L -->|Chat Completion| R
+    L -->|Tool Execution: search_literature| Q
+    Q -->|Abstracts & Metadata| I
+    I --> J
+    J --> K
+    K -->|Validated Candidates| L
+    L --> M
+    M --> N
+    N -->|Save Investigation State| O
+    N -->|Episodic Trail| P
+    O -->|Cross-Session Recall| G
+    G -->|Structured Evidence JSON| UI
+```
+
+---
+
+## 3. Submission Disclosures & Credits
 
 Per Buildathon Rule 5 (*"Credit everything: Each contributor, reused code, datasets and AI assistance"*) and Section 4 (*"Evidence and disclosures: test results, data sources, AI tools used, known limitations"*):
 
-- **Contributors:** Team Clarteon.
+- **Sole Member & Developer:** **Aldrei Santua** (Team Clarteon).
 - **AI Development Tools:**
-  - **Google Antigravity & Devin (Claude 3.5 Sonnet / Opus):** Full-stack TypeScript/React engineering, UI/UX polish (2-font system, custom SVG evidence map, theme-aware text highlight, session thread forking), and automated test suites.
+  - **Google Antigravity & Devin (Claude 3.5 Sonnet / Opus 5.5):** Full-stack TypeScript/React engineering, UI/UX polish (2-font system, custom SVG evidence map, theme-aware text highlight, session thread forking), and automated test suites.
   - **ChatGPT:** System prompt design, initial domain planning, project skills definition, and architectural integrity rules.
 - **Data Sources:** Europe PMC REST API (`https://www.ebi.ac.uk/europepmc/webservices/rest/search`). Public literature, abstracts, and open-access metadata only. No personal health information (PHI) or private records are ever ingested.
 - **Component Mocking Status:** **Zero mocked components.** All subsystems are fully functional:
@@ -35,7 +90,7 @@ Per Buildathon Rule 5 (*"Credit everything: Each contributor, reused code, datas
 
 ---
 
-## 3. Key Architectural & UI Features
+## 4. Key Architectural & UI Features
 
 1. **Native SingularityNET Omega Runtime:**
    - Executes inside the official Docker image `singularitynet/omega:v0.1.20`.
@@ -69,15 +124,15 @@ Per Buildathon Rule 5 (*"Credit everything: Each contributor, reused code, datas
 
 ---
 
-## 4. Quick Start
+## 5. Quick Start (Run Locally)
 
 ### Prerequisites
 - Node.js >= 20
 - pnpm >= 9
 - Docker Desktop (WSL2 engine on Windows or Docker on Linux/macOS)
-- Groq API Key (or OpenAI-compatible API key)
+- Groq API Key (or any OpenAI-compatible API key)
 
-### Installation
+### Step-by-Step Setup
 
 1. **Clone the repository:**
    ```bash
@@ -86,7 +141,7 @@ Per Buildathon Rule 5 (*"Credit everything: Each contributor, reused code, datas
    ```
 
 2. **Configure environment:**
-   Create a `.env` file in the root directory:
+   Create a `.env` file in the root directory (or copy from `.env.example`):
    ```env
    PORT=3005
    OPENAIAPI_API_KEY=your_groq_or_openai_api_key_here
@@ -103,25 +158,50 @@ Per Buildathon Rule 5 (*"Credit everything: Each contributor, reused code, datas
    pnpm install
    ```
 
-4. **Build the frontend:**
+4. **Build the frontend bundle:**
    ```bash
    pnpm run build
    ```
 
-5. **Start Omega Docker Container:**
+5. **Start the SingularityNET Omega Docker Container:**
    ```bash
    pnpm run omega:start
    ```
+   *(Verify container is running with `docker ps`)*
 
 6. **Start the Converis Server:**
    ```bash
    pnpm start
    ```
-   Open your browser at `http://localhost:3005`.
+   Open your browser at **`http://localhost:3005`**.
 
 ---
 
-## 5. Testing & Verification
+## 6. Deployment & Public Live Access
+
+Because Converis integrates the native `singularitynet/omega:v0.1.20` Docker container and persistent ChromaDB memory, standard serverless platforms like Vercel (which charge for private repos and cannot run Docker containers or background daemons) are not recommended.
+
+### Option A: Cloudflare Tunnel / localtunnel (Recommended for Buildathon Judging)
+If your local machine has the Docker container running, you can create a zero-cost, instant public HTTPS URL without provisioning cloud servers:
+
+```bash
+# Using localtunnel (instant zero-install):
+npx localtunnel --port 3005
+
+# Or using Cloudflare Tunnel (production-grade HTTPS):
+cloudflared tunnel --url http://localhost:3005
+```
+This gives evaluators direct access to your live, running SingularityNET Omega Docker instance and ChromaDB memory.
+
+### Option B: Railway.app (Best Cloud Host for Private Repos with Docker)
+1. Link your GitHub account to [Railway.app](https://railway.app) (free tier includes \$5 credit and supports private repos).
+2. Deploy as a Docker service using the repository root.
+3. Attach a persistent volume at `/PeTTa/repos/Omega/memory/chroma_db`.
+4. Set the environment variables from step 2 above.
+
+---
+
+## 7. Testing & Verification
 
 Converis includes 29 automated tests (23 acceptance tests covering AT-01 through AT-19 in `tests/acceptance.test.ts` + 6 UI evidence & session-grouping tests in `tests/ui-evidence.test.ts`):
 
@@ -138,7 +218,7 @@ pnpm exec tsx scripts/test-live-omega.ts
 
 ---
 
-## 6. Known Limitations
+## 8. Known Limitations
 
 - **Abstract-Only Default Access:** Europe PMC returns metadata and abstracts for most indexed publications. Unless full text is explicitly retrieved and verified, Converis labels records as `abstract_only` ("Abstract-only assessment") and never implies full-text review.
 - **10-Paper Inspection Cap:** Each investigation inspects at most 10 prioritized studies (configurable 5, 6, 8, or 10) to preserve claim-level citation verification and prevent synthesis dilution. Search results are not a comprehensive systematic review.
@@ -147,7 +227,7 @@ pnpm exec tsx scripts/test-live-omega.ts
 
 ---
 
-## 7. Seed Demonstration Queries (for 3-Minute Demo)
+## 9. Seed Demonstration Queries (for 3-Minute Demo)
 
 1. **Time-Restricted Eating & Insulin Signaling:**
    > *"In adults, what do human studies report about time-restricted eating and insulin sensitivity, and do the inspected studies directly test the proposed insulin-signaling mechanism?"*
@@ -161,6 +241,6 @@ pnpm exec tsx scripts/test-live-omega.ts
 
 ---
 
-## 8. Disclaimer
+## 10. Disclaimer
 
 Converis supports biomedical literature research and evidence exploration. It is **not** medical advice, diagnosis, or clinical guidance, and does not establish treatment efficacy. Results depend on the literature retrieved and may omit relevant papers. Always verify claims against primary peer-reviewed publications.
