@@ -14,7 +14,7 @@
 3. Read `02_OMEGA_INTEGRATION/OMEGA_INTEGRATION_GATE.md` before implementing agent calls. The screenshots require Omega-native orchestration and persistent memory, but no Omega API contract was supplied with this kit. Verify the actual interface and never invent endpoints or SDK methods.
 4. In Antigravity, add `AGENTS.md` and `03_ANTIGRAVITY/ANTIGRAVITY_WORKFLOW.md` to the project context. Ask the coding agent to inspect the existing repository before changing files.
 5. Build in vertical slices. Get one end-to-end research question working before polishing secondary views.
-6. Run `08_QA/ACCEPTANCE_TESTS.md` and rehearse `09_DEMO/THREE_MINUTE_DEMO.md`.
+6. Run `08_QA/ACCEPTANCE_TESTS.md`.
 
 ## What is in this kit
 
@@ -28,8 +28,6 @@
 - Public literature source guidance
 - Data schemas and storage model
 - QA, adversarial tests, and acceptance checklist
-- Live product demo script, seed questions, and contingency plan
-- Dedicated 3-minute Remotion research-story package, timed narration, storyboard, captions, and starter composition
 - Security, privacy, safety, and known limitations
 
 ## Critical caveat
@@ -45,7 +43,3 @@ This kit is a build specification, not proof that an implementation already exis
 ## Suggested first prompt for Antigravity
 
 > Read `AGENTS.md`, `00_EXECUTION_PLAN/24_HOUR_PLAN.md`, `01_PRODUCT/PRODUCT_BRIEF.md`, `01_PRODUCT/REQUIREMENTS_TRACEABILITY.md`, and `02_OMEGA_INTEGRATION/OMEGA_INTEGRATION_GATE.md`. Inspect this repository and report the existing stack, run commands, and gaps. Do not write code yet. Identify the actual Omega SDK/API documentation available in this environment. Do not invent Omega endpoints or methods. Then propose the smallest implementation plan that meets every MUST requirement and can be tested end-to-end.
-
-## Remotion demo package
-
-See `12_REMOTION_DEMO/README.md`. It is a timed 180-second research-story video with voiceover and on-screen text. The motion layer is an explanatory wrapper around the actual product: never animate fake tool execution, invented citations, unsupported effect sizes, or pretend cross-session memory. Replace all sample UI panels with verified captures/events before final export.

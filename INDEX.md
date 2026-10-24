@@ -11,8 +11,5 @@
 - `06_RESEARCH_AGENT/`: research rules, system prompt, logical tool contracts.
 - `07_SOURCES/`: public literature provider guide.
 - `08_QA/`: acceptance tests and adversarial cases.
-- `09_DEMO/`: 3-minute script and question playbook.
-- `10_SECURITY/`: safety and privacy requirements.
-- `11_RELEASE/`: final release checklist.
-
-- `12_REMOTION_DEMO/`: production-ready 180-second research-story video package, timed narration/captions, storyboard, motion system, implementation guide, and Remotion starter composition.
+- `09_SECURITY/`: safety and privacy requirements.
+- `10_RELEASE/`: final release checklist.

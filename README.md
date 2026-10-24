@@ -232,7 +232,7 @@ pnpm exec tsx scripts/test-live-omega.ts
 
 ---
 
-## 9. Seed Demonstration Queries (for 3-Minute Demo)
+## 9. Seed Research Audit Queries
 
 1. **Time-Restricted Eating & Insulin Signaling:**
    > *"In adults, what do human studies report about time-restricted eating and insulin sensitivity, and do the inspected studies directly test the proposed insulin-signaling mechanism?"*

@@ -727,7 +727,7 @@ export const App: React.FC = () => {
           </div>
           </div>
           <div className="side-foot-tagline" title="Converis: The mechanism gap auditor for human longevity research">
-            Auditing whether longevity mechanisms were actually tested in humans.
+            Verifying whether longevity claims were actually measured in people.
           </div>
         </div>
       </aside>
@@ -744,7 +744,7 @@ export const App: React.FC = () => {
           <section className="compose view-enter" aria-labelledby="compose-title">
             <div className="tagline-badge">
               <span className="tagline-dot" />
-              <span>Proving whether molecular mechanisms were actually measured in human trials—or just assumed.</span>
+              <span>Verifying whether longevity claims were actually measured in people.</span>
             </div>
             <h1 id="compose-title">New mechanism audit</h1>
             <p className="lede">
