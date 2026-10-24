@@ -182,31 +182,7 @@ Per Buildathon Rule 5 (*"Credit everything: Each contributor, reused code, datas
 
 ---
 
-## 6. Deployment & Public Live Access
-
-Because Converis integrates the native `singularitynet/omega:v0.1.20` Docker container and persistent ChromaDB memory, standard serverless platforms like Vercel (which charge for private repos and cannot run Docker containers or background daemons) are not recommended.
-
-### Option A: Cloudflare Tunnel / localtunnel (Recommended for Buildathon Judging)
-If your local machine has the Docker container running, you can create a zero-cost, instant public HTTPS URL without provisioning cloud servers:
-
-```bash
-# Using localtunnel (instant zero-install):
-npx localtunnel --port 3005
-
-# Or using Cloudflare Tunnel (production-grade HTTPS):
-cloudflared tunnel --url http://localhost:3005
-```
-This gives evaluators direct access to your live, running SingularityNET Omega Docker instance and ChromaDB memory.
-
-### Option B: Railway.app (Best Cloud Host for Private Repos with Docker)
-1. Link your GitHub account to [Railway.app](https://railway.app) (free tier includes \$5 credit and supports private repos).
-2. Deploy as a Docker service using the repository root.
-3. Attach a persistent volume at `/PeTTa/repos/Omega/memory/chroma_db`.
-4. Set the environment variables from step 2 above.
-
----
-
-## 7. Testing & Verification
+## 6. Testing & Verification
 
 Converis includes 29 automated tests (23 acceptance tests covering AT-01 through AT-19 in `tests/acceptance.test.ts` + 6 UI evidence & session-grouping tests in `tests/ui-evidence.test.ts`):
 
@@ -223,7 +199,7 @@ pnpm exec tsx scripts/test-live-omega.ts
 
 ---
 
-## 8. Known Limitations
+## 7. Known Limitations
 
 - **Abstract-Only Default Access:** Europe PMC returns metadata and abstracts for most indexed publications. Unless full text is explicitly retrieved and verified, Converis labels records as `abstract_only` ("Abstract-only assessment") and never implies full-text review.
 - **10-Paper Inspection Cap:** Each investigation inspects at most 10 prioritized studies (granularly configurable from 1 to 10 studies with live slider, stepper, and quick presets for 3, 5, 8, or 10) to preserve claim-level citation verification and prevent synthesis dilution. Search results are not a comprehensive systematic review.
@@ -232,20 +208,6 @@ pnpm exec tsx scripts/test-live-omega.ts
 
 ---
 
-## 9. Seed Research Audit Queries
-
-1. **Time-Restricted Eating & Insulin Signaling:**
-   > *"In adults, what do human studies report about time-restricted eating and insulin sensitivity, and do the inspected studies directly test the proposed insulin-signaling mechanism?"*
-   - Shows human RCT findings on glycemic markers while identifying that muscle biopsies (IRS-1/Akt phosphorylation) were unmeasured in the trials.
-2. **Metformin & Muscle AMPK Activation:**
-   > *"In older adults, do human skeletal muscle biopsy studies directly measure AMPK phosphorylation after metformin treatment alongside insulin sensitivity?"*
-3. **Nicotinamide Mononucleotide (NMN) & Mitochondrial NAD+:**
-   > *"In middle-aged and older adults, does oral nicotinamide mononucleotide (NMN) supplementation increase intracellular NAD+ and directly test mitochondrial respiratory function?"*
-4. **Spermidine & Autophagy:**
-   > *"In human clinical studies, does dietary spermidine supplementation directly measure autophagic flux in peripheral tissues alongside cognitive or cardiometabolic outcomes?"*
-
----
-
-## 10. Disclaimer
+## 8. Disclaimer
 
 Converis supports biomedical literature research and evidence exploration. It is **not** medical advice, diagnosis, or clinical guidance, and does not establish treatment efficacy. Results depend on the literature retrieved and may omit relevant papers. Always verify claims against primary peer-reviewed publications.
