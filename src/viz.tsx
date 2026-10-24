@@ -88,24 +88,6 @@ export const EvidenceMap: React.FC<{
       aria-label="Evidence map: inspected studies connected to the mechanism links they are cited for"
       onMouseLeave={() => setHover(null)}
     >
-      {layout.studies.flatMap((s, si) =>
-        s.linkIdx.map((li) => {
-          const l = layout.links[li];
-          const st = edgeState(si, li);
-          const mid = (SX + CX) / 2;
-          return (
-            <path
-              key={`${si}-${li}`}
-              pathLength={1}
-              style={{ '--i': si } as React.CSSProperties}
-              className={`map-edge ${st}`}
-              d={`M${SX + 6} ${s.y} C${mid} ${s.y}, ${mid} ${l.y}, ${CX - 10} ${l.y}`}
-              stroke={toneVar(linkStatus(l.link.status).tone)}
-            />
-          );
-        })
-      )}
-
       {layout.links.map((l, li) => {
         const meta = linkStatus(l.link.status);
         const on = li === selected;
@@ -146,6 +128,26 @@ export const EvidenceMap: React.FC<{
           </g>
         );
       })}
+
+      <g className="map-edges-layer" style={{ pointerEvents: 'none' }}>
+        {layout.studies.flatMap((s, si) =>
+          s.linkIdx.map((li) => {
+            const l = layout.links[li];
+            const st = edgeState(si, li);
+            const mid = (SX + CX) / 2;
+            return (
+              <path
+                key={`${si}-${li}`}
+                pathLength={1}
+                style={{ '--i': si } as React.CSSProperties}
+                className={`map-edge ${st}`}
+                d={`M${SX + 6} ${s.y} C${mid} ${s.y}, ${mid} ${l.y}, ${CX} ${l.y}`}
+                stroke={toneVar(linkStatus(l.link.status).tone)}
+              />
+            );
+          })
+        )}
+      </g>
 
       {layout.nodes.map((n, i) => (
         <g key={i} className="map-node">
