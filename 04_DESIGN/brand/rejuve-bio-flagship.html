@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Converis — Rejuve.bio Neural-Symbolic Mechanism Auditor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #07090E;
+  --bg-card: rgba(13, 18, 28, 0.72);
+  --bg-card-hover: rgba(18, 26, 40, 0.85);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-focus: #00F0FF;
+  --cyan: #00F0FF;
+  --cyan-glow: rgba(0, 240, 255, 0.18);
+  --teal: #05D5A4;
+  --teal-dim: rgba(5, 213, 164, 0.12);
+  --purple: #8A4FFF;
+  --amber: #FFB340;
+  --amber-dim: rgba(255, 179, 64, 0.12);
+  --text: #F8FAFC;
+  --text-muted: #8B9AB0;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  background-image: 
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(0, 240, 255, 0.08), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 90% 10%, rgba(138, 79, 255, 0.06), transparent 60%);
+  background-attachment: fixed;
+}
+
+a { color: inherit; text-decoration: none; }
+
+/* Subtle top glow line */
+.glow-line {
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--cyan) 50%, transparent 100%);
+  opacity: 0.6;
+}
+
+/* Header */
+header {
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: rgba(7, 9, 14, 0.75);
+}
+
+.header-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, rgba(0, 240, 255, 0.15) 0%, rgba(138, 79, 255, 0.25) 100%);
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.2);
+}
+
+.brand-name {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  background: linear-gradient(90deg, #FFFFFF 0%, #E2E8F0 60%, var(--cyan) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.brand-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  background: rgba(0, 240, 255, 0.08);
+  border: 1px solid rgba(0, 240, 255, 0.2);
+  padding: 3px 8px;
+  border-radius: 999px;
+  margin-left: 4px;
+}
+
+.header-status {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.omega-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--teal);
+  box-shadow: 0 0 8px var(--teal);
+  animation: pulse 2.5s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.85); }
+}
+
+/* Main Container */
+main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 48px 24px 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+}
+
+/* Hero Section */
+.hero-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  margin-bottom: 12px;
+}
+
+.hero-title {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  max-width: 820px;
+  color: #FFFFFF;
+}
+
+.hero-title span {
+  background: linear-gradient(90deg, var(--cyan) 0%, #70E1FF 50%, var(--teal) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.hero-sub {
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text-muted);
+  max-width: 680px;
+  margin-top: 14px;
+}
+
+/* Prompt Card */
+.prompt-card {
+  position: relative;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 24px 28px;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.prompt-card:focus-within {
+  border-color: rgba(0, 240, 255, 0.4);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), 0 0 24px var(--cyan-glow);
+}
+
+.prompt-input-row {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.prompt-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 500;
+  color: #FFFFFF;
+  line-height: 1.5;
+}
+
+.prompt-input::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.btn-audit {
+  background: linear-gradient(135deg, var(--cyan) 0%, var(--teal) 100%);
+  color: #03141D;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  padding: 12px 24px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 0 20px rgba(0, 240, 255, 0.3);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  white-space: nowrap;
+}
+
+.btn-audit:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 28px rgba(0, 240, 255, 0.45);
+}
+
+.prompt-footer {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.sample-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sample-tag {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
+.pill-btn {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pill-btn:hover {
+  background: rgba(0, 240, 255, 0.08);
+  border-color: rgba(0, 240, 255, 0.3);
+  color: var(--cyan);
+}
+
+/* Primary Verdict & Gap Card */
+.verdict-hero {
+  background: linear-gradient(180deg, rgba(16, 23, 37, 0.8) 0%, rgba(9, 13, 22, 0.9) 100%);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 36px 40px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+
+.verdict-hero::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, var(--teal) 0%, var(--cyan) 40%, var(--amber) 100%);
+}
+
+.verdict-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.verdict-kpi-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--amber-dim);
+  border: 1px solid rgba(255, 179, 64, 0.3);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--amber);
+  font-family: var(--font-mono);
+}
+
+.verdict-headline {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  color: #FFFFFF;
+}
+
+.verdict-headline em {
+  font-style: normal;
+  color: var(--amber);
+}
+
+.verdict-summary {
+  font-size: 16px;
+  line-height: 1.65;
+  color: #CBD5E1;
+  max-width: 880px;
+  margin-top: 14px;
+}
+
+/* Elegant Mechanism Pathway Stream */
+.pathway-section {
+  margin-top: 36px;
+  padding-top: 32px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.section-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  margin-bottom: 20px;
+}
+
+.pathway-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  position: relative;
+}
+
+.step-card {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  position: relative;
+  transition: all 0.2s ease;
+}
+
+.step-card.tested {
+  border-top: 2px solid var(--teal);
+}
+
+.step-card.gap {
+  border-top: 2px solid var(--amber);
+  background: linear-gradient(180deg, rgba(255, 179, 64, 0.03) 0%, transparent 100%);
+}
+
+.step-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.step-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #FFFFFF;
+  margin-top: 4px;
+  line-height: 1.35;
+}
+
+.step-detail {
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.status-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-tag.tested { color: var(--teal); }
+.status-tag.gap { color: var(--amber); }
+
+/* Assay Box */
+.assay-card {
+  margin-top: 24px;
+  background: rgba(255, 179, 64, 0.04);
+  border: 1px dashed rgba(255, 179, 64, 0.3);
+  border-radius: 14px;
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.assay-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--amber-dim);
+  color: var(--amber);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.assay-text {
+  font-size: 14px;
+  color: #E2E8F0;
+  line-height: 1.5;
+}
+
+.assay-text strong {
+  color: var(--amber);
+}
+
+/* Clean Evidence Tabs */
+.deep-dive-section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.nav-pills {
+  display: flex;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+
+.nav-pill {
+  background: transparent;
+  border: none;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 8px 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.nav-pill.active {
+  color: #FFFFFF;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.evidence-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.evidence-table th {
+  text-align: left;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.evidence-table td {
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  font-size: 14px;
+  vertical-align: middle;
+}
+
+.evidence-table tr:last-child td {
+  border-bottom: none;
+}
+
+.paper-pmid {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--cyan);
+}
+
+.paper-title {
+  color: #F8FAFC;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.paper-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.paper-stat {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: #E2E8F0;
+}
+
+/* Footer */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 24px 0;
+  margin-top: 40px;
+  font-size: 12px;
+  color: var(--text-muted);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .pathway-grid { grid-template-columns: 1fr; }
+  .hero-title { font-size: 32px; }
+  .verdict-headline { font-size: 24px; }
+  .prompt-input-row { flex-direction: column; align-items: stretch; }
+  .btn-audit { justify-content: center; }
+}
+</style>
+</head>
+<body>
+
+<div class="glow-line"></div>
+
+<header>
+  <div class="header-inner">
+    <div class="brand-lockup">
+      <div class="brand-icon">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M4 6L14 12L4 18" stroke="#00F0FF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="14" y1="12" x2="18" y2="12" stroke="#00F0FF" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="2 3"/>
+          <circle cx="21" cy="12" r="2.2" stroke="#FFB340" stroke-width="2"/>
+        </svg>
+      </div>
+      <span class="brand-name">Converis</span>
+      <span class="brand-badge">rejuve.bio</span>
+    </div>
+
+    <div class="header-status">
+      <div class="omega-status-pill">
+        <span class="pulse-dot"></span>
+        <span>OMEGA v0.1.20 CONNECTED</span>
+      </div>
+      <span>Neural-Symbolic Mechanism Auditor</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Hero & Ask Section -->
+  <section class="hero-section">
+    <div class="hero-tag">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
+      </svg>
+      Biomedical Longevity & Pathway Intelligence
+    </div>
+    <h1 class="hero-title">Audit biological mechanisms. <span>Expose the unmeasured gaps.</span></h1>
+    <p class="hero-sub">
+      Distinguish directly verified intracellular signaling from downstream clinical surrogates using Europe PMC literature and SingularityNET Omega NAL reasoning.
+    </p>
+  </section>
+
+  <!-- Prompt Box -->
+  <section class="prompt-card">
+    <div class="prompt-input-row">
+      <input type="text" class="prompt-input" value="In adults, what do human studies report about time-restricted eating and insulin sensitivity, and do the inspected studies directly test the proposed insulin-signaling mechanism?" />
+      <button class="btn-audit">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+        </svg>
+        Run Audit
+      </button>
+    </div>
+    <div class="prompt-footer">
+      <div class="sample-pills">
+        <span class="sample-tag">EXPLORE:</span>
+        <button class="pill-btn">TRE &amp; Insulin Signaling</button>
+        <button class="pill-btn">Metformin &amp; AMPK</button>
+        <button class="pill-btn">NMN &amp; Mitochondrial NAD+</button>
+        <button class="pill-btn">Spermidine &amp; Autophagy</button>
+      </div>
+      <span style="font-size:12px; font-family:var(--font-mono); color:var(--text-muted);">
+        Hard cap: ≤10 human clinical studies · Europe PMC REST
+      </span>
+    </div>
+  </section>
+
+  <!-- Main Verdict & Gap Display -->
+  <section class="verdict-hero">
+    <div class="verdict-header">
+      <div>
+        <div style="font-family:var(--font-mono); font-size:12px; color:var(--cyan); margin-bottom:6px; letter-spacing:0.04em;">
+          VERDICT AUDIT · INVESTIGATION inv_6d79a04e
+        </div>
+        <h2 class="verdict-headline">Modest insulin gains confirmed. <em>The molecular mechanism remains completely untested.</em></h2>
+      </div>
+      <div class="verdict-kpi-badge">
+        <span>⚠ 2 UNTESTED MECHANISM GAPS</span>
+      </div>
+    </div>
+
+    <p class="verdict-summary">Across 6 inspected human clinical trials, time-restricted eating consistently improved fasting insulin sensitivity (lower HOMA-IR, higher QUICKI). However, not a single human study measured the proposed intracellular signaling cascade (IRS-1, PI3K, AKT, mTOR phosphorylation) in tissue.</p>
+
+    <!-- Visual Pathway Stream -->
+    <div class="pathway-section">
+      <div class="section-label">Intracellular Signaling Chain Audit (Rejuve.bio Neural-Symbolic Graph)</div>
+      <div class="pathway-grid">
+        
+          <div class="step-card tested">
+            <div>
+              <span class="step-num">STEP 01</span>
+              <h3 class="step-title">Time-Restricted Eating</h3>
+              <p class="step-detail" style="margin-top:8px;">16/8 & early TRE feeding protocols</p>
+            </div>
+            <div>
+              <span class="status-tag tested">
+                ● DIRECTLY MEASURED
+              </span>
+            </div>
+          </div>
+        
+          <div class="step-card gap">
+            <div>
+              <span class="step-num">STEP 02</span>
+              <h3 class="step-title">Nutrient-Sensing Cascade</h3>
+              <p class="step-detail" style="margin-top:8px;">AMPK phosphorylation & circadian clock synchrony</p>
+            </div>
+            <div>
+              <span class="status-tag gap">
+                ○ HYPOTHESIZED · GAP
+              </span>
+            </div>
+          </div>
+        
+          <div class="step-card gap">
+            <div>
+              <span class="step-num">STEP 03</span>
+              <h3 class="step-title">Intracellular Insulin Signaling</h3>
+              <p class="step-detail" style="margin-top:8px;">IRS-1 / PI3K / AKT pathway activation in muscle & liver</p>
+            </div>
+            <div>
+              <span class="status-tag gap">
+                ○ HYPOTHESIZED · GAP
+              </span>
+            </div>
+          </div>
+        
+          <div class="step-card tested">
+            <div>
+              <span class="step-num">STEP 04</span>
+              <h3 class="step-title">Systemic Insulin Sensitivity</h3>
+              <p class="step-detail" style="margin-top:8px;">Clinical surrogate reduction in HOMA-IR & fasting glucose</p>
+            </div>
+            <div>
+              <span class="status-tag tested">
+                ● DIRECTLY MEASURED
+              </span>
+            </div>
+          </div>
+        
+      </div>
+    </div>
+
+    <!-- Concrete Assay Need -->
+    <div class="assay-card">
+      <div class="assay-icon">⚗</div>
+      <div class="assay-text">
+        <strong>Missing Assay to Close the Gap:</strong> Paired human skeletal muscle or subcutaneous adipose biopsies with Western blot/phospho-proteomics of IRS-1 (Ser/Tyr), AKT, and AMPK before and after TRE intervention.
+      </div>
+    </div>
+  </section>
+
+  <!-- Clean Evidence Table -->
+  <section class="deep-dive-section">
+    <div class="nav-pills">
+      <button class="nav-pill active">Inspected Human Evidence (6)</button>
+      <button class="nav-pill">Omega NAL Truth Values (stv)</button>
+      <button class="nav-pill">Conflicting Outcomes (0)</button>
+      <button class="nav-pill">Execution Trace &amp; MeTTa</button>
+    </div>
+
+    <table class="evidence-table">
+      <thead>
+        <tr>
+          <th style="width:140px;">SOURCE</th>
+          <th>STUDY DESIGN &amp; OUTCOME</th>
+          <th style="width:260px;">REPORTED MEASUREMENT</th>
+          <th style="width:120px;">ACTION</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+          <tr>
+            <td>
+              <div class="paper-pmid">PMID 41351878</div>
+              <div style="font-size:11px; color:var(--teal); font-family:var(--font-mono); margin-top:2px;">Human Clinical</div>
+            </td>
+            <td>
+              <div class="paper-title">Effects of Time-Restricted Eating on Glucose Metabolism & Lipid Profile in Adults: Systematic Review & Meta-Analysis</div>
+              <div class="paper-sub">Meta-Analysis · 23 RCTs (n=1,280)</div>
+            </td>
+            <td>
+              <div class="paper-stat">HOMA-IR SMD −0.16 (95% CI −0.29 to −0.02)</div>
+            </td>
+            <td>
+              <a href="#" style="font-size:12px; color:var(--cyan); font-weight:600;">Inspect ↗</a>
+            </td>
+          </tr>
+        
+          <tr>
+            <td>
+              <div class="paper-pmid">PMID 41941962</div>
+              <div style="font-size:11px; color:var(--teal); font-family:var(--font-mono); margin-top:2px;">Human Clinical</div>
+            </td>
+            <td>
+              <div class="paper-title">Cardiometabolic Effects of Early Time-Restricted Eating in Adults with Obesity: Secondary Trial Analysis</div>
+              <div class="paper-sub">Secondary Analysis of RCT</div>
+            </td>
+            <td>
+              <div class="paper-stat">HOMA-IR −2.96 ± 1.46 (p = 0.04)</div>
+            </td>
+            <td>
+              <a href="#" style="font-size:12px; color:var(--cyan); font-weight:600;">Inspect ↗</a>
+            </td>
+          </tr>
+        
+      </tbody>
+    </table>
+  </section>
+
+  <footer>
+    <div>Converis Biomedical Research Assistant · In collaboration with <strong>Rejuve.bio</strong> &amp; <strong>SingularityNET Omega</strong></div>
+    <div style="font-family:var(--font-mono);">Research exploration only · Not medical advice</div>
+  </footer>
+</main>
+
+</body>
+</html>
