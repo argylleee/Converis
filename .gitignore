@@ -27,3 +27,9 @@ scratch/
 .agents/skills/remotion/
 .agents/skills/remotion-motion-graphics/
 
+# Video and audio recording media (local only)
+*.mp4
+*.wav
+*.webm
+
+
